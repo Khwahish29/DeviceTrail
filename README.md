@@ -205,7 +205,7 @@ flowchart BT
 ## 🧪 Testing
 
 ```bash
-npm test            # 183 smart contract tests
+npm test            # 201 smart contract and deploy script tests
 npm run test:qr     # 4 QR generator tests
 npm run test:ipfs   # 10 IPFS upload tests
 ```
