@@ -43,11 +43,11 @@ npm run deploy:sepolia
 
 The script:
 
-1. Prints the deployer address and balance, and stops if the balance is zero.
+1. Checks `sepolia-roles.json`, prints the deployer address and balance, and stops before spending gas if either is wrong.
 2. Deploys `DeviceTrail`. The deployer becomes the admin.
 3. Waits 5 blocks so Etherscan can see the contract.
-4. Assigns every role in `sepolia-roles.json`.
-5. Writes `deployments/sepolia.json` with the contract address, admin, deploy transaction, block and roles.
+4. Writes `deployments/sepolia.json` with the contract address, admin, deploy transaction and block.
+5. Assigns every role in `sepolia-roles.json`, adding each one to `deployments/sepolia.json` as it succeeds.
 6. Verifies the source code on Etherscan and prints the link.
 
 A deploy takes about a minute. Every run creates a **new** contract, so run it once and share the address.
@@ -79,6 +79,7 @@ From Etherscan's **Write Contract** tab, connect the admin wallet and call `paus
 | `HH100: Network sepolia doesn't exist` | `SEPOLIA_RPC_URL` or `SEPOLIA_PRIVATE_KEY` is not set. Run `npx hardhat vars list`. |
 | `The deployer has no ETH` | Get Sepolia test ETH from a faucet for the address the script printed. |
 | `insufficient funds for intrinsic transaction cost` | Balance too low for the deploy plus role transactions. Get more test ETH. |
-| `sepolia-roles.json: "..." is not an address` | Fix that line; nothing was deployed. |
+| `sepolia-roles.json: "..." is not an address`, `unknown role`, `listed twice` or `zero address` | The roles file is checked before deploying, so nothing was deployed and no gas was spent. Fix that line and run again. |
+| A role assignment failed halfway | The contract is deployed and `deployments/sepolia.json` already holds its address and the roles assigned so far. Assign the rest with `assignRole` from Etherscan's **Write Contract** tab; do not deploy again. |
 | Verification says `does not have bytecode` | Etherscan is not caught up yet. Wait a minute and run `npm run verify:sepolia`. |
 | Verification says `Invalid API Key` | Re-set `ETHERSCAN_API_KEY`. Use a key from etherscan.io (it works for Sepolia too). |

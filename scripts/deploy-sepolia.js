@@ -18,14 +18,30 @@ const ROLES_FILE = path.join(__dirname, "..", "sepolia-roles.json");
 const OUT_DIR = path.join(__dirname, "..", "deployments");
 const CONFIRMATIONS = 5; // Etherscan needs a few blocks before it can see the bytecode.
 
+// Checks the whole roles file before anything is deployed, so a typo never costs gas.
 function readRoles() {
-  if (!fs.existsSync(ROLES_FILE)) return [];
+  if (!fs.existsSync(ROLES_FILE)) {
+    console.log("No sepolia-roles.json: deploying with no roles (the admin can assign them later).");
+    return [];
+  }
   const entries = JSON.parse(fs.readFileSync(ROLES_FILE, "utf8"));
+  const seen = new Set();
   return Object.entries(entries).map(([address, roleName]) => {
     if (!ethers.isAddress(address)) throw new Error(`sepolia-roles.json: "${address}" is not an address`);
-    if (!(roleName in Role)) throw new Error(`sepolia-roles.json: unknown role "${roleName}" for ${address}`);
-    return { address: ethers.getAddress(address), role: roleName };
+    const checksummed = ethers.getAddress(address);
+    if (checksummed === ethers.ZeroAddress) throw new Error("sepolia-roles.json: the zero address cannot hold a role");
+    if (seen.has(checksummed)) throw new Error(`sepolia-roles.json: ${checksummed} is listed twice`);
+    seen.add(checksummed);
+    if (!Object.hasOwn(Role, roleName)) {
+      throw new Error(`sepolia-roles.json: unknown role "${roleName}" for ${address} (use ${Object.keys(Role).join(", ")})`);
+    }
+    return { address: checksummed, role: roleName };
   });
+}
+
+function save(out) {
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(OUT_DIR, `${out.network}.json`), JSON.stringify(out, null, 2) + "\n");
 }
 
 async function main() {
@@ -46,11 +62,8 @@ async function main() {
   const address = await trail.getAddress();
   console.log("DeviceTrail deployed to", address);
 
-  for (const { address: who, role } of roles) {
-    await (await trail.assignRole(who, Role[role])).wait();
-    console.log(`  ${role.padEnd(12)} ${who}`);
-  }
-
+  // Saved straight away, so the address is kept even if a role assignment below fails.
+  // The roles list only ever holds roles that were actually assigned.
   const out = {
     network: hre.network.name,
     chainId: Number(chainId),
@@ -59,13 +72,17 @@ async function main() {
     deployTx: deployTx.hash,
     blockNumber: receipt.blockNumber,
     deployedAt: new Date().toISOString(),
-    roles: Object.fromEntries(roles.map((r) => [r.address, r.role])),
+    roles: {},
   };
-  if (!local) {
-    fs.mkdirSync(OUT_DIR, { recursive: true });
-    fs.writeFileSync(path.join(OUT_DIR, `${hre.network.name}.json`), JSON.stringify(out, null, 2) + "\n");
-    console.log(`Wrote deployments/${hre.network.name}.json`);
+  if (!local) save(out);
+
+  for (const { address: who, role } of roles) {
+    await (await trail.assignRole(who, Role[role])).wait();
+    out.roles[who] = role;
+    if (!local) save(out);
+    console.log(`  ${role.padEnd(12)} ${who}`);
   }
+  if (!local) console.log(`Wrote deployments/${hre.network.name}.json`);
 
   if (local) {
     console.log("Local chain: skipping Etherscan verification.");
