@@ -7,15 +7,20 @@ const fs = require("fs");
 const path = require("path");
 const { verify } = require("./deploy-sepolia");
 
-const file = path.join(__dirname, "..", "deployments", "sepolia.json");
+const FILE = path.join(__dirname, "..", "deployments", "sepolia.json");
 
-async function main() {
+async function verifyFromFile(file = FILE) {
   if (!fs.existsSync(file)) throw new Error("deployments/sepolia.json not found. Run `npm run deploy:sepolia` first.");
   const { contract } = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!contract) throw new Error(`${path.basename(file)} has no contract address.`);
   await verify(contract);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+module.exports = { verifyFromFile };
+
+if (require.main === module) {
+  verifyFromFile().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
