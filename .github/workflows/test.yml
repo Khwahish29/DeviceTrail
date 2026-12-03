@@ -13,12 +13,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
-      # package-lock.json is ignored by git in this project, so there is nothing to cache by
-      # and the install is `npm install`, not `npm ci`.
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Compile contracts
         run: npx hardhat compile
