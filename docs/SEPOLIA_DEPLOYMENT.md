@@ -68,6 +68,20 @@ When it works, `https://sepolia.etherscan.io/address/<contract>#code` shows the 
 - Send the contract address to whoever is connecting the website, so they can point the site at Sepolia.
 - Keep the admin wallet safe: it is the only account that can assign or revoke roles and pause the contract.
 
+## Tests for the deploy scripts
+
+`test/deploySepolia.test.js` runs both scripts on Hardhat's in-memory network as part of `npm test`. It uses temporary files only, so your real `sepolia-roles.json` and `deployments/` are never touched, and Etherscan is never called.
+
+| Test | What it checks |
+|---|---|
+| rejects a bad address, unknown role (including `toString`), zero address, duplicate address, invalid JSON | the deploy stops with a clear message, no block is mined and no deployment file is written |
+| readRoles | addresses come back checksummed; a missing file means no roles |
+| deploys, assigns every role and records them | the contract reports each role, and the deployer is admin |
+| writes the deployment file | address, transaction, chain and assigned roles are saved |
+| deploys with no roles file | no roles assigned |
+| local chain | no deployment file unless asked, and no Etherscan call |
+| verify / verify:sepolia | the right address is sent to Etherscan, "already verified" counts as success, a missing or empty deployment file gives a clear error |
+
 ## Emergency pause on Sepolia
 
 From Etherscan's **Write Contract** tab, connect the admin wallet and call `pause()`. Reads keep working and every write stops until `unpause()`. See [ACCESS_CONTROL.md](ACCESS_CONTROL.md#the-emergency-pause).

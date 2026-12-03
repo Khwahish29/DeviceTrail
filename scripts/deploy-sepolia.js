@@ -19,12 +19,12 @@ const OUT_DIR = path.join(__dirname, "..", "deployments");
 const CONFIRMATIONS = 5; // Etherscan needs a few blocks before it can see the bytecode.
 
 // Checks the whole roles file before anything is deployed, so a typo never costs gas.
-function readRoles() {
-  if (!fs.existsSync(ROLES_FILE)) {
+function readRoles(rolesFile = ROLES_FILE) {
+  if (!fs.existsSync(rolesFile)) {
     console.log("No sepolia-roles.json: deploying with no roles (the admin can assign them later).");
     return [];
   }
-  const entries = JSON.parse(fs.readFileSync(ROLES_FILE, "utf8"));
+  const entries = JSON.parse(fs.readFileSync(rolesFile, "utf8"));
   const seen = new Set();
   return Object.entries(entries).map(([address, roleName]) => {
     if (!ethers.isAddress(address)) throw new Error(`sepolia-roles.json: "${address}" is not an address`);
@@ -39,16 +39,19 @@ function readRoles() {
   });
 }
 
-function save(out) {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(OUT_DIR, `${out.network}.json`), JSON.stringify(out, null, 2) + "\n");
+function save(out, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, `${out.network}.json`), JSON.stringify(out, null, 2) + "\n");
 }
 
-async function main() {
+// Options exist for the tests: rolesFile and outDir point at temporary files instead of the
+// real ones. A local chain writes no deployment file unless outDir is given.
+async function main({ rolesFile = ROLES_FILE, outDir } = {}) {
   const { chainId } = await ethers.provider.getNetwork();
   const local = chainId === 31337n;
+  const writeTo = outDir ?? (local ? null : OUT_DIR);
   const [deployer] = await ethers.getSigners();
-  const roles = readRoles(); // checked before spending any gas
+  const roles = readRoles(rolesFile); // checked before spending any gas
 
   const balance = await ethers.provider.getBalance(deployer.address);
   console.log(`Network ${hre.network.name} (chain ${chainId}), deployer ${deployer.address}`);
@@ -74,15 +77,15 @@ async function main() {
     deployedAt: new Date().toISOString(),
     roles: {},
   };
-  if (!local) save(out);
+  if (writeTo) save(out, writeTo);
 
   for (const { address: who, role } of roles) {
     await (await trail.assignRole(who, Role[role])).wait();
     out.roles[who] = role;
-    if (!local) save(out);
+    if (writeTo) save(out, writeTo);
     console.log(`  ${role.padEnd(12)} ${who}`);
   }
-  if (!local) console.log(`Wrote deployments/${hre.network.name}.json`);
+  if (writeTo) console.log(`Wrote ${path.relative(process.cwd(), path.join(writeTo, `${out.network}.json`))}`);
 
   if (local) {
     console.log("Local chain: skipping Etherscan verification.");
@@ -104,7 +107,7 @@ async function verify(address) {
   }
 }
 
-module.exports = { deploySepolia: main, verify };
+module.exports = { deploySepolia: main, readRoles, verify };
 
 if (require.main === module) {
   main().catch((e) => {
