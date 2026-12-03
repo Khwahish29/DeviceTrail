@@ -41,4 +41,4 @@ The first compile downloads the Solidity compiler, so it needs an internet conne
 
 ## Git rules
 
-`node_modules/`, `artifacts/`, `cache/`, `typechain-types/`, `coverage/`, `.env`, `deployed.json` and `package-lock.json` are ignored. Do not commit them.
+`node_modules/`, `artifacts/`, `cache/`, `typechain-types/`, `coverage/`, `coverage.json`, `.env`, `deployed.json` and `package-lock.json` are ignored. Do not commit them.
