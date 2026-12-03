@@ -5,3 +5,6 @@ export const STAGES = ["Registered", "In transit", "Being refurbished", "Inspect
 export const STAGE_TONE = ["", "warn", "warn", "ok", "ok", ""];
 
 export const HOLDER_FALLBACK = "Unlisted holder";
+
+// Buyers have no role, so after the sale the device is shown as belonging to a private owner.
+export const OWNER_LABEL = "Private owner";

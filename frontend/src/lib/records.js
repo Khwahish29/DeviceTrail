@@ -1,6 +1,6 @@
-import { Contract, JsonRpcProvider, sha256 } from "ethers";
+import { Contract, JsonRpcProvider, ZeroAddress, sha256 } from "ethers";
 import { ABI, CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, ROLE_NAMES, RPC_URL } from "../config.js";
-import { STAGES } from "../labels.js";
+import { OWNER_LABEL, STAGES } from "../labels.js";
 import { UNLISTED, article, shortHash } from "../components/ui.jsx";
 
 // Read-only provider, so reports work without any sign-in. The fixed network avoids slow network probing.
@@ -33,7 +33,40 @@ export async function readDevice(id) {
   } catch {
     /* leave null */
   }
-  return { id, model: p.model, holder: p.currentCustodian, holderRole, status: Number(p.status), checkedAt: new Date() };
+  // Set once the device is sold to a buyer. getOwner is missing on contracts deployed before the ownership
+  // module, so a failed call just means "no owner".
+  const owner = await c.getOwner(id).catch(() => ZeroAddress);
+  return {
+    id, model: p.model, holder: p.currentCustodian, holderRole, status: Number(p.status), checkedAt: new Date(),
+    owner: owner === ZeroAddress ? null : owner,
+  };
+}
+
+// Owners are usually private buyers with no role; a company that buys a device keeps its type of company.
+const ownerName = (role) => (role === UNLISTED ? OWNER_LABEL.toLowerCase() : role);
+
+// Sales and resales, oldest first, from the OwnershipTransferred events.
+async function ownershipEvents(c, id) {
+  const events = await c.queryFilter(c.filters.OwnershipTransferred()).catch(() => []);
+  return events.filter((e) => e.args.productId === id).sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+}
+
+// Every owner, oldest first: { owner, ownerType, from, fromType, firstSale, current, when }
+export async function readOwners(id) {
+  const c = records();
+  const company = companyLookup();
+  const events = await ownershipEvents(c, id);
+  return Promise.all(
+    events.map(async (e, i) => ({
+      owner: e.args.to,
+      ownerType: ownerName(await company(e.args.to)),
+      from: e.args.from,
+      fromType: i === 0 ? await company(e.args.from) : ownerName(await company(e.args.from)),
+      firstSale: i === 0,
+      current: i === events.length - 1,
+      when: await provider.getBlock(e.blockNumber).then((b) => (b ? dateOf(b.timestamp) : null)).catch(() => null),
+    }))
+  );
 }
 
 // The contract reverts with this exact text for an unknown ID.
@@ -60,7 +93,7 @@ export const fingerprintOf = (bytes) => sha256(bytes);
 // True only if this exact file fingerprint was certified for this device.
 export const reportMatches = (id, fingerprint) => records().verifyInspectionReport(id, fingerprint);
 
-const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified"];
+const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified", "OwnershipTransferred"];
 
 // The device's full story, built from the contract's events and written in plain words: { key, title, detail, when }
 export async function readHistory(id) {
@@ -68,10 +101,15 @@ export async function readHistory(id) {
   const company = companyLookup();
 
   // The product ID is not an indexed event field, so fetch each event type and filter here.
-  const events = (await Promise.all(EVENTS.map((name) => c.queryFilter(c.filters[name]()))))
+  // OwnershipTransferred does not exist on contracts deployed before the ownership module: skip it there.
+  const events = (await Promise.all(EVENTS.map((name) => c.queryFilter(c.filters[name]()).catch(() => []))))
     .flat()
     .filter((e) => e.args.productId === id)
     .sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+
+  // The first OwnershipTransferred is the sale; any later one is a resale.
+  let sales = 0;
+  const saleNumber = new Map(events.filter((e) => e.eventName === "OwnershipTransferred").map((e) => [e, sales++]));
 
   const blockTimes = new Map();
   const timeOf = (n) => {
@@ -92,6 +130,10 @@ export async function readHistory(id) {
         return { title: "Repair recorded", detail: a.repairDescription };
       case "InspectionCertified":
         return { title: "Inspection certified", detail: `by ${article(await company(a.inspector))} · report ID ${shortHash(a.reportHash)}` };
+      case "OwnershipTransferred":
+        return saleNumber.get(e) === 0
+          ? { title: "Sold to its first owner", detail: `Sold by ${article(await company(a.from))} to ${article(ownerName(await company(a.to)))}` }
+          : { title: "Passed to a new owner", detail: `From the previous owner to ${article(ownerName(await company(a.to)))}` };
       default:
         return { title: e.eventName, detail: "" };
     }

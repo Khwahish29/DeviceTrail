@@ -1,6 +1,12 @@
-import { HOLDER_FALLBACK, STAGES, STAGE_TONE } from "../labels.js";
+import { HOLDER_FALLBACK, OWNER_LABEL, STAGES, STAGE_TONE } from "../labels.js";
 import { AlertIcon, CheckIcon, ClockIcon, CopyButton, DotIcon, OkIcon, article, formatWhen, shortHash, shortId, whenText } from "./ui.jsx";
 import { Mark } from "./Brand.jsx";
+
+// 1st 2nd 3rd 4th ... 11th 12th 13th ... 21st
+const ordinal = (n) => {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+};
 
 function StatusBadge({ status }) {
   const tone = STAGE_TONE[status];
@@ -53,7 +59,8 @@ function Part({ id, title, part, empty, children }) {
 
 // One layout for real reports and the sample on the home page, so the sample is honest about what you get.
 // `check` and `share` are the "Check a report" and "Share this report" contents, supplied by the caller because they need the device ID.
-export default function ReportView({ device, sample = false, repairs, inspections, history, check, share }) {
+// `owners` is optional: the Owners part appears only when it is given and the device has been sold to a buyer.
+export default function ReportView({ device, sample = false, repairs, inspections, history, owners, check, share }) {
   // The sample sits inside the home page, which already has its own h1. Ids are prefixed to stay unique there.
   const Title = sample ? "h3" : "h1";
   const p = sample ? "s-" : "";
@@ -84,13 +91,39 @@ export default function ReportView({ device, sample = false, repairs, inspection
       </section>
 
       <section className="report-section" aria-labelledby={`${p}held`}>
-        <h2 id={`${p}held`} className="section-label">Currently held by</h2>
+        <h2 id={`${p}held`} className="section-label">{device.owner ? "Owned by" : "Currently held by"}</h2>
         <div className="held">
-          <span className="held-role">{device.holderRole && device.holderRole !== "None" ? device.holderRole : HOLDER_FALLBACK}</span>
+          <span className="held-role">
+            {device.holderRole && device.holderRole !== "None" ? device.holderRole : device.owner ? OWNER_LABEL : HOLDER_FALLBACK}
+          </span>
           <span className="mono" title={sample ? undefined : device.holder}>{shortId(device.holder)}</span>
-          {!sample && <CopyButton text={device.holder} label="holder ID" />}
+          {!sample && <CopyButton text={device.holder} label={device.owner ? "owner ID" : "holder ID"} />}
         </div>
       </section>
+
+      {owners && device.owner && (
+        <Part id={`${p}owners`} title="Owners" part={owners} empty="No owners recorded yet.">
+          {(list) => (
+            <ol className="records">
+              {list.map((o, i) => (
+                <li key={`${o.owner}-${i}`}>
+                  <div className="rec-title">
+                    {ordinal(i + 1)} owner{o.current ? " (current)" : ""}: {o.ownerType.charAt(0).toUpperCase() + o.ownerType.slice(1)}
+                  </div>
+                  <div className="rec-meta">
+                    {o.firstSale ? `Bought from ${article(o.fromType)}` : "Received from the previous owner"} · {whenText(o.when)}
+                  </div>
+                  <div className="rec-id">
+                    <span className="label">Owner ID</span>
+                    <span className="mono" title={o.owner}>{shortId(o.owner)}</span>
+                    <CopyButton text={o.owner} label="owner ID" />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Part>
+      )}
 
       <Part id={`${p}repairs`} title="Repairs" part={repairs} empty="No repairs recorded.">
         {(list) => (

@@ -15,7 +15,7 @@ export const ROLE_NAMES = ["None", "Manufacturer", "Distributor", "Refurbisher",
 export const STATUS_NAMES = ["Registered", "InTransit", "Refurbishing", "Inspected", "AvailableForSale", "Sold"];
 
 // Human-readable ABI, copied from IDeviceTrail (contracts/DeviceTrail.sol), the role module,
-// and the view functions of contracts/RepairInspection.sol.
+// the view functions of contracts/RepairInspection.sol, and contracts/Ownership.sol.
 export const ABI = [
   "function getRole(address stakeholder) view returns (uint8)",
   "function registerProduct(string productId, string model)",
@@ -27,6 +27,11 @@ export const ABI = [
   "function getRepairHistory(string productId) view returns (tuple(string description, address refurbisher, uint256 timestamp)[])",
   "function getInspections(string productId) view returns (tuple(bytes32 reportHash, address inspector, uint256 timestamp)[])",
   "function verifyInspectionReport(string productId, bytes32 reportHash) view returns (bool)",
+  // contracts/Ownership.sol
+  "function sellDevice(string productId, address buyer)",
+  "function transferOwnership(string productId, address newOwner)",
+  "function getOwner(string productId) view returns (address)",
+  "event OwnershipTransferred(string productId, address from, address to)",
   "event ProductRegistered(string productId, address manufacturer)",
   "event CustodyTransferred(string productId, address from, address to)",
   "event RepairRecorded(string productId, string repairDescription)",
