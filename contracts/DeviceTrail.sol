@@ -8,14 +8,15 @@ pragma solidity ^0.8.20;
  *         and supply chain provenance system.
  *
  * @dev CSE 540 - Team 5
- *      Draft smart contract interface.
  *
- * This interface defines the planned functionality
- * for tracking electronic devices throughout their
- * registration, refurbishment, inspection, and resale.
+ * This interface defines the shared roles, lifecycle
+ * statuses, product record, events and core functions
+ * for tracking electronic devices through registration,
+ * custody, refurbishment, inspection, and resale.
  *
- * Implementation and deployment will be completed
- * in the next development phase.
+ * It is implemented by the modules in this folder
+ * (see docs/MODULES.md) and combined into the deployed
+ * DeviceTrail contract in DeviceTrailImpl.sol.
  */
 
 interface IDeviceTrail {
