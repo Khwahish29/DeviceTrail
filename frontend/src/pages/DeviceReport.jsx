@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CONTRACT_ADDRESS } from "../config.js";
 import { ZeroAddress } from "ethers";
-import { isNotFound, readDevice, readHistory, readInspections, readRepairs } from "../lib/records.js";
+import { isNotFound, readDevice, readHistory, readInspections, readOwners, readRepairs } from "../lib/records.js";
 import { useAsync } from "../lib/useAsync.js";
 import CheckReport from "../components/CheckReport.jsx";
 import ShareReport from "../components/ShareReport.jsx";
@@ -29,12 +29,14 @@ function LiveReport({ device, onTech }) {
   const repairs = useAsync(() => readRepairs(device.id), [device.id], onTech);
   const inspections = useAsync(() => readInspections(device.id), [device.id], onTech);
   const history = useAsync(() => readHistory(device.id), [device.id], onTech);
+  const owners = useAsync(() => readOwners(device.id), [device.id], onTech);
   return (
     <ReportView
       device={device}
       repairs={repairs}
       inspections={inspections}
       history={history}
+      owners={owners}
       check={<CheckReport deviceId={device.id} inspections={inspections} onTech={onTech} />}
       share={<ShareReport deviceId={device.id} />}
     />

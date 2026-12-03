@@ -11,6 +11,8 @@ import "./ProductRegistration.sol";
 abstract contract CustodyTransfer is ProductRegistration {
     function transferCustody(string calldata productId, address newCustodian) external {
         Product storage p = _load(productId); // reverts with "Product not found"
+        // After the sale the device belongs to a buyer; it moves with transferOwnership instead.
+        require(p.status != Status.Sold, "Device is sold");
 
         address current = p.currentCustodian;
         require(msg.sender == current, "Only the current custodian");

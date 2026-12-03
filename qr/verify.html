@@ -55,8 +55,13 @@
       <dt>Product ID</dt><dd id="p-id"></dd>
       <dt>Model</dt><dd id="p-model"></dd>
       <dt>Status</dt><dd><span id="p-status" class="badge"></span></dd>
-      <dt>Held by</dt><dd id="p-custodian"></dd>
+      <dt id="p-holder-label">Held by</dt><dd id="p-custodian"></dd>
     </dl>
+  </section>
+
+  <section id="owners" class="card" hidden>
+    <h2>Owners</h2>
+    <ol id="owner-list"></ol>
   </section>
 
   <section id="history" class="card" hidden>
@@ -72,11 +77,13 @@
   const ABI = [
     "function getProduct(string productId) view returns (tuple(string productId, string model, address currentCustodian, uint8 status, bool exists))",
     "function getRole(address stakeholder) view returns (uint8)",
+    "function getOwner(string productId) view returns (address)",
     "event ProductRegistered(string productId, address manufacturer)",
     "event CustodyTransferred(string productId, address from, address to)",
     "event RepairRecorded(string productId, string repairDescription)",
     "event StatusUpdated(string productId, uint8 newStatus)",
     "event InspectionCertified(string productId, address inspector, bytes32 reportHash)",
+    "event OwnershipTransferred(string productId, address from, address to)",
   ];
   const STATUS = ["Registered", "In transit", "Refurbishing", "Inspected", "Available for sale", "Sold"];
   const ROLE = ["No role", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer"];
@@ -110,12 +117,27 @@
     return `${ROLE[await roleCache.get(address)] ?? "Unknown"} (${short(address)})`;
   }
 
+  // Buyers usually have no role, so call them owners rather than "No role".
+  async function ownerName(contract, address) {
+    const label = await who(contract, address);
+    return label.startsWith("No role") ? `Private owner (${short(address)})` : label;
+  }
+  const ordinal = (n) => {
+    const s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]); // 1st 2nd 3rd 4th ... 11th 12th 13th ... 21st
+  };
+
   function show(id, on) { $(id).hidden = !on; }
   function setText(id, text) { $(id).textContent = text; }
 
-  async function describe(contract, e) {
+  // ownerIndex: 0 for the first sale, 1+ for each resale.
+  async function describe(contract, e, ownerIndex) {
     const a = e.args;
     switch (e.eventName) {
+      case "OwnershipTransferred":
+        return ownerIndex === 0
+          ? ["Sold to a buyer", `${await who(contract, a.from)} → ${await ownerName(contract, a.to)}`]
+          : ["Resold to a new owner", `${await ownerName(contract, a.from)} → ${await ownerName(contract, a.to)}`];
       case "ProductRegistered":   return ["Registered", `by ${await who(contract, a.manufacturer)}`];
       case "CustodyTransferred":  return ["Custody transferred", `${await who(contract, a.from)} → ${await who(contract, a.to)}`];
       case "RepairRecorded":      return ["Repair recorded", a.repairDescription];
@@ -125,7 +147,8 @@
   }
 
   async function loadHistory(contract, productId) {
-    const names = ["ProductRegistered", "CustodyTransferred", "RepairRecorded", "StatusUpdated", "InspectionCertified"];
+    const names = ["ProductRegistered", "CustodyTransferred", "RepairRecorded", "StatusUpdated", "InspectionCertified",
+      "OwnershipTransferred"];
     // productId is not an indexed event field, so fetch each event type and filter here.
     const all = (await Promise.all(names.map((n) => contract.queryFilter(contract.filters[n]())))).flat()
       .filter((e) => e.args.productId === productId)
@@ -139,8 +162,11 @@
 
     const list = $("timeline");
     list.replaceChildren();
+    const sales = [];
     for (const e of all) {
-      const [what, detail] = await describe(contract, e);
+      const isSale = e.eventName === "OwnershipTransferred";
+      const [what, detail] = await describe(contract, e, sales.length);
+      if (isSale) sales.push({ from: e.args.from, to: e.args.to, when: await timeOf(e.blockNumber) });
       const li = document.createElement("li");
       const when = document.createElement("div");
       when.className = "when";
@@ -158,10 +184,33 @@
       list.append(li);
     }
     show("history", all.length > 0);
+    await showOwners(contract, sales);
+  }
+
+  // One line per owner, oldest first, with whom they got it from and when.
+  async function showOwners(contract, sales) {
+    const list = $("owner-list");
+    list.replaceChildren();
+    for (const [i, s] of sales.entries()) {
+      const li = document.createElement("li");
+      const when = document.createElement("div");
+      when.className = "when";
+      when.textContent = `Since ${s.when.toLocaleString()}`;
+      const title = document.createElement("div");
+      title.className = "what";
+      title.textContent = `${ordinal(i + 1)} owner${i === sales.length - 1 ? " (current)" : ""}`;
+      const d = document.createElement("div");
+      d.className = "detail";
+      const from = i === 0 ? await who(contract, s.from) : await ownerName(contract, s.from);
+      d.textContent = `${await ownerName(contract, s.to)}, ${i === 0 ? "bought from" : "received from"} ${from}`;
+      li.append(when, title, d);
+      list.append(li);
+    }
+    show("owners", sales.length > 0);
   }
 
   async function verify(productId) {
-    show("error", false); show("product", false); show("history", false);
+    show("error", false); show("product", false); show("owners", false); show("history", false);
     setText("status", "Looking up…"); show("status", true);
     try {
       const contract = await getContract();
@@ -177,7 +226,12 @@
       setText("p-id", p.productId);
       setText("p-model", p.model);
       setText("p-status", STATUS[Number(p.status)] ?? `Unknown (${p.status})`);
-      setText("p-custodian", await who(contract, p.currentCustodian));
+      // After the sale the device belongs to an owner. getOwner is missing on contracts deployed before
+      // the ownership module, so treat a failed call as "no owner".
+      const owner = await contract.getOwner(productId).catch(() => ethers.ZeroAddress);
+      const owned = owner !== ethers.ZeroAddress;
+      setText("p-holder-label", owned ? "Owner" : "Held by");
+      setText("p-custodian", owned ? await ownerName(contract, owner) : await who(contract, p.currentCustodian));
       show("product", true);
 
       await loadHistory(contract, productId);
