@@ -1,4 +1,4 @@
-import { HOLDER_FALLBACK, OWNER_LABEL, STAGES, STAGE_TONE } from "../labels.js";
+import { FLAG_WARNINGS, HOLDER_FALLBACK, OWNER_LABEL, STAGES, STAGE_TONE } from "../labels.js";
 import { AlertIcon, CheckIcon, ClockIcon, CopyButton, DotIcon, OkIcon, article, formatWhen, shortHash, shortId, whenText } from "./ui.jsx";
 import { Mark } from "./Brand.jsx";
 import IpfsReport from "./IpfsReport.jsx";
@@ -13,6 +13,23 @@ function StatusBadge({ status }) {
   const tone = STAGE_TONE[status];
   const Icon = tone === "ok" ? OkIcon : tone === "warn" ? ClockIcon : DotIcon;
   return <span className={`status ${tone}`}><Icon /> {STAGES[status]}</span>;
+}
+
+// Shown first when a device is recalled or flagged. role="alert" so a screen reader announces it with the page.
+function FlagWarning({ flag }) {
+  const w = FLAG_WARNINGS[flag.kind];
+  if (!w) return null;
+  return (
+    <div className="flag-warning" role="alert">
+      <span className="flag-icon"><AlertIcon /></span>
+      <div className="flag-body">
+        <strong className="flag-title">Warning: {w.title}</strong>
+        <p>{w.advice}</p>
+        {flag.reason && <p className="flag-reason"><span className="label">Reason</span> {flag.reason}</p>}
+        <p className="flag-meta">Raised by the {w.who} · {whenText(flag.when)}</p>
+      </div>
+    </div>
+  );
 }
 
 function Track({ current }) {
@@ -60,6 +77,7 @@ function Part({ id, title, part, empty, children }) {
 
 // One layout for real reports and the sample on the home page, so the sample is honest about what you get.
 // `check` and `share` are the "Check a report" and "Share this report" contents, supplied by the caller because they need the device ID.
+// `device.flag` is optional: { kind, reason, when } when the device is recalled or flagged.
 // `owners` is optional: the Owners part appears only when it is given and the device has been sold to a buyer.
 export default function ReportView({ device, sample = false, repairs, inspections, history, owners, check, share, onTech }) {
   // The sample sits inside the home page, which already has its own h1. Ids are prefixed to stay unique there.
@@ -75,6 +93,8 @@ export default function ReportView({ device, sample = false, repairs, inspection
           <span>{sample ? "Date and time of your check" : formatWhen(device.checkedAt)}</span>
         </div>
       </header>
+
+      {device.flag && <FlagWarning flag={device.flag} />}
 
       <div className="report-title">
         <Title className="report-model">{device.model}</Title>
