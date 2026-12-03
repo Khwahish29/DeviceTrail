@@ -52,6 +52,12 @@ abstract contract RepairInspection is ProductRegistration {
         external
         onlyRole(Role.Inspector)
     {
+        _certifyInspection(productId, reportHash);
+    }
+
+    // The checks and record shared by certifyInspection and the IPFS variant in
+    // InspectionReports. The caller has already checked the Inspector role.
+    function _certifyInspection(string calldata productId, bytes32 reportHash) internal {
         Product storage p = _load(productId);
         require(p.status == Status.Refurbishing, "Product is not being refurbished");
         require(reportHash != bytes32(0), "Empty report hash");
@@ -88,6 +94,11 @@ abstract contract RepairInspection is ProductRegistration {
         returns (bool)
     {
         _load(productId);
+        return _hasReport(productId, reportHash);
+    }
+
+    // True if this exact report hash was certified for this product. The product must exist.
+    function _hasReport(string memory productId, bytes32 reportHash) internal view returns (bool) {
         InspectionRecord[] storage list = inspections[_key(productId)];
         for (uint256 i = 0; i < list.length; i++) {
             if (list[i].reportHash == reportHash) return true;

@@ -37,6 +37,7 @@ function LiveReport({ device, onTech }) {
       inspections={inspections}
       history={history}
       owners={owners}
+      onTech={onTech}
       check={<CheckReport deviceId={device.id} inspections={inspections} onTech={onTech} />}
       share={<ShareReport deviceId={device.id} />}
     />

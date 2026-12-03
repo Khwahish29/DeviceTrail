@@ -1,6 +1,7 @@
 import { HOLDER_FALLBACK, OWNER_LABEL, STAGES, STAGE_TONE } from "../labels.js";
 import { AlertIcon, CheckIcon, ClockIcon, CopyButton, DotIcon, OkIcon, article, formatWhen, shortHash, shortId, whenText } from "./ui.jsx";
 import { Mark } from "./Brand.jsx";
+import IpfsReport from "./IpfsReport.jsx";
 
 // 1st 2nd 3rd 4th ... 11th 12th 13th ... 21st
 const ordinal = (n) => {
@@ -60,7 +61,7 @@ function Part({ id, title, part, empty, children }) {
 // One layout for real reports and the sample on the home page, so the sample is honest about what you get.
 // `check` and `share` are the "Check a report" and "Share this report" contents, supplied by the caller because they need the device ID.
 // `owners` is optional: the Owners part appears only when it is given and the device has been sold to a buyer.
-export default function ReportView({ device, sample = false, repairs, inspections, history, owners, check, share }) {
+export default function ReportView({ device, sample = false, repairs, inspections, history, owners, check, share, onTech }) {
   // The sample sits inside the home page, which already has its own h1. Ids are prefixed to stay unique there.
   const Title = sample ? "h3" : "h1";
   const p = sample ? "s-" : "";
@@ -150,6 +151,7 @@ export default function ReportView({ device, sample = false, repairs, inspection
                   <span className="mono" title={sample ? undefined : r.reportId}>{shortHash(r.reportId)}</span>
                   {!sample && <CopyButton text={r.reportId} label="report ID" />}
                 </div>
+                {!sample && r.cid && <IpfsReport cid={r.cid} reportId={r.reportId} onTech={onTech} />}
               </li>
             ))}
           </ul>

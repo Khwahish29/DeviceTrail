@@ -1,12 +1,14 @@
 import { Contract, JsonRpcProvider, sha256, toUtf8Bytes } from "ethers";
 import { ABI, CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, ROLE_NAMES, RPC_URL } from "../config.js";
+import { addToLocalIpfs, shortCid } from "./ipfs.js";
 
 // Demo only. The local test chain keeps its accounts unlocked, so the page can send a call as any of them
-// without a wallet. Same account order as scripts/deploy.js: 0 admin, 1 to 5 the five roles, 6 has no role.
+// without a wallet. Same account order as scripts/deploy.js: 0 admin, 1 to 5 the five roles, 6 has no role,
+// 7 is the buyer (buyers need no role).
 const demoProvider = new JsonRpcProvider(RPC_URL, Number(HARDHAT_CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
 demoProvider.pollingInterval = 400;
 
-export const ACTORS = ["Administrator", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer", "Outsider"];
+export const ACTORS = ["Administrator", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer", "Outsider", "Buyer"];
 const EXPECTED_ROLES = [null, "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer"];
 export const MODEL = "ThinkPad X1 Carbon Gen 11";
 
@@ -14,7 +16,7 @@ export const MODEL = "ThinkPad X1 Carbon Gen 11";
 export async function loadDemoAccounts() {
   try {
     const signers = await demoProvider.listAccounts();
-    if (signers.length < 7) return { ok: false, problem: "accounts" };
+    if (signers.length < 8) return { ok: false, problem: "accounts" };
     const addresses = signers.map((s) => s.address);
     const records = new Contract(CONTRACT_ADDRESS, ABI, demoProvider);
     for (let i = 1; i <= 5; i++) {
@@ -43,7 +45,8 @@ export function revertReason(err) {
   return fromText ? fromText[1] : parts[0] || "The call failed";
 }
 
-// The inspection report used in the demo. Only its SHA-256 goes into the contract (docs/REPAIR_INSPECTION.md).
+// The inspection report used in the demo. The file goes to IPFS; its SHA-256 and IPFS CID go into the contract
+// (docs/REPAIR_INSPECTION.md, docs/IPFS_REPORTS.md).
 export const reportText = (id, edited = false) =>
   `DeviceTrail inspection report\nProduct: ${id}\nGrade: ${edited ? "A+" : "A"}\nBattery health: 98%\nAll ports and keys working`;
 export const reportHash = (id) => sha256(toUtf8Bytes(reportText(id)));
@@ -88,9 +91,17 @@ export const STEPS = [
     ].map((d) => ({ actor: 3, fn: "addRepairRecord", args: [id, d], note: `Repair recorded: ${d}` })),
   },
   {
-    title: "Certify the inspection", role: "Inspector", signature: "certifyInspection(id, reportHash)",
-    why: "An independent Inspector certifies the report. Only the report's SHA-256 fingerprint is stored, never the file.",
-    actions: ({ id }) => [{ actor: 4, fn: "certifyInspection", args: [id, reportHash(id)], note: "Inspection certified" }],
+    title: "Certify the inspection", role: "Inspector", signature: "certifyInspectionWithReport(id, reportHash, cid)",
+    why: "An independent Inspector certifies the report. The file goes to IPFS; the chain stores only its SHA-256 fingerprint and its IPFS address (CID), so the report page can fetch it and check it.",
+    // Adds the report to the local IPFS node first. Without one, certifies by fingerprint only, as before.
+    actions: async ({ id }) => {
+      try {
+        const cid = await addToLocalIpfs(toUtf8Bytes(reportText(id)), `report-${id}.txt`);
+        return [{ actor: 4, fn: "certifyInspectionWithReport", args: [id, reportHash(id), cid], note: `Inspection certified, report stored on IPFS (${shortCid(cid)})` }];
+      } catch {
+        return [{ actor: 4, fn: "certifyInspection", args: [id, reportHash(id)], note: "Inspection certified by fingerprint only: no IPFS node is running (see docs/IPFS_REPORTS.md)" }];
+      }
+    },
   },
   {
     title: "Mark it inspected", role: "Refurbisher", signature: "updateStatus(id, Inspected)",
@@ -108,9 +119,9 @@ export const STEPS = [
     actions: ({ id }) => [{ actor: 5, fn: "updateStatus", args: [id, 4], note: "Status changed to Available for sale" }],
   },
   {
-    title: "Sell it", role: "Retailer", signature: "updateStatus(id, Sold)",
-    why: "Sold is final. After this no one can move the device again.",
-    actions: ({ id }) => [{ actor: 5, fn: "updateStatus", args: [id, 5], note: "Status changed to Sold" }],
+    title: "Sell it to a buyer", role: "Retailer", signature: "sellDevice(id, buyer)",
+    why: "The device becomes Sold and the buyer is recorded as its owner. From now on only the owner can pass it on.",
+    actions: ({ id, accounts }) => [{ actor: 5, fn: "sellDevice", args: [id, accounts[7]], note: "Sold to the buyer" }],
   },
 ];
 

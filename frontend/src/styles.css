@@ -386,3 +386,10 @@ a:hover { color: var(--accent-hover); }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }
+
+/* Inspection report file on IPFS (components/IpfsReport.jsx) */
+.ipfs-report { margin-top: var(--sp-2); }
+.ipfs-report .notice { margin-top: var(--sp-2); }
+.ext-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-input); overflow-wrap: anywhere; }
+.ext-link:hover { text-decoration-color: currentColor; }
+.ipfs-working { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
