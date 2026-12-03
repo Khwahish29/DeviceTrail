@@ -1,10 +1,15 @@
 // Full lifecycle demo: one laptop from registration to sale.
 //
-//   registration -> transit -> refurbishment (repairs) -> inspection -> sale
+//   registration -> transit -> refurbishment (repairs) -> inspection -> sale -> resale
+//
+// The inspection report is added to IPFS and its CID is stored on-chain next to its hash
+// (docs/IPFS_REPORTS.md). Start an IPFS node first (`ipfs daemon`) or set PINATA_JWT; without
+// either, the script says so and certifies the report by its hash only.
 //
 // Also shows the protections from the proposal being enforced:
 // duplicate registration, unauthorized repair, invalid custody transfer,
-// wrong-role inspection, and reuse of an inspection report.
+// wrong-role inspection, reuse of an inspection report, and a resale by someone who
+// no longer owns the device.
 //
 // Run it on its own (deploys a fresh contract in memory):
 //   npx hardhat run scripts/demo-lifecycle.js
@@ -20,6 +25,7 @@
 const fs = require("fs");
 const hre = require("hardhat");
 const { ethers } = hre;
+const { addToIpfs, fetchFromIpfs, gatewayUrl } = require("../ipfs/client");
 
 const Role = { None: 0, Manufacturer: 1, Distributor: 2, Refurbisher: 3, Inspector: 4, Retailer: 5 };
 const Status = { Registered: 0, InTransit: 1, Refurbishing: 2, Inspected: 3, AvailableForSale: 4, Sold: 5 };
@@ -48,7 +54,7 @@ async function rejected(label, txPromise) {
   throw new Error(`"${label}" should have been rejected but succeeded`);
 }
 
-// Same signer order as scripts/deploy.js; index 6 has no role.
+// Same signer order as scripts/deploy.js; index 6 has no role. Buyers (7 and 8) need no role.
 async function getContract(signers) {
   if (hre.network.name === "hardhat") {
     const trail = await (await ethers.getContractFactory("DeviceTrail")).deploy();
@@ -75,15 +81,14 @@ async function getContract(signers) {
 
 async function main() {
   const signers = await ethers.getSigners();
-  const [admin, manufacturer, distributor, refurbisher, inspector, retailer, outsider] = signers;
+  const [admin, manufacturer, distributor, refurbisher, inspector, retailer, outsider, buyer, secondBuyer] = signers;
   const trail = await getContract(signers);
   const as = (signer) => trail.connect(signer);
 
-  const names = new Map(
-    Object.entries({ admin, manufacturer, distributor, refurbisher, inspector, retailer, outsider }).map(
-      ([name, s]) => [s.address, name[0].toUpperCase() + name.slice(1)]
-    )
-  );
+  const names = new Map([
+    [admin, "Admin"], [manufacturer, "Manufacturer"], [distributor, "Distributor"], [refurbisher, "Refurbisher"],
+    [inspector, "Inspector"], [retailer, "Retailer"], [outsider, "Outsider"], [buyer, "Buyer"], [secondBuyer, "Second buyer"],
+  ].map(([s, label]) => [s.address, label]));
   const who = (addr) => names.get(addr) || addr;
 
   const existing = await trail.getProduct(PRODUCT_ID).catch(() => null);
@@ -111,7 +116,7 @@ async function main() {
   await ok("Refurbisher: wiped and reinstalled", as(refurbisher).addRepairRecord(PRODUCT_ID, "Secure-erased SSD and reinstalled OS"));
 
   console.log("\n4. Inspection");
-  // The report stays off-chain; only its sha256 goes on-chain.
+  // The report file goes to IPFS; its sha256 and its CID go on-chain.
   const report = `DeviceTrail inspection report
 Product: ${PRODUCT_ID}
 Grade: A
@@ -119,20 +124,36 @@ Battery health: 98%
 All ports and keys working`;
   const reportHash = ethers.sha256(ethers.toUtf8Bytes(report));
   console.log(`  Report hash (sha256): ${reportHash}`);
+  let cid = null;
+  try {
+    ({ cid } = await addToIpfs(ethers.toUtf8Bytes(report), { name: `report-${PRODUCT_ID}.txt` }));
+    console.log(`  Report added to IPFS: ${cid}`);
+  } catch (e) {
+    console.log(`  IPFS is not available, so only the hash goes on-chain.\n  (${e.message})`);
+  }
   await rejected("Refurbisher certifies its own work", as(refurbisher).certifyInspection(PRODUCT_ID, reportHash));
-  await ok("Inspector certifies the report", as(inspector).certifyInspection(PRODUCT_ID, reportHash));
+  if (cid) {
+    await ok("Inspector certifies the report and stores its IPFS CID",
+      as(inspector).certifyInspectionWithReport(PRODUCT_ID, reportHash, cid));
+  } else {
+    await ok("Inspector certifies the report", as(inspector).certifyInspection(PRODUCT_ID, reportHash));
+  }
   await rejected("Inspector reuses the same report", as(inspector).certifyInspection(PRODUCT_ID, reportHash));
   await ok("Refurbisher sets status Inspected", as(refurbisher).updateStatus(PRODUCT_ID, Status.Inspected));
 
   console.log("\n5. Sale");
   await ok("Refurbisher hands it to the Retailer", as(refurbisher).transferCustody(PRODUCT_ID, retailer.address));
   await ok("Retailer sets status AvailableForSale", as(retailer).updateStatus(PRODUCT_ID, Status.AvailableForSale));
-  await ok("Retailer sets status Sold", as(retailer).updateStatus(PRODUCT_ID, Status.Sold));
+  await ok("Retailer sells it to a buyer (status Sold)", as(retailer).sellDevice(PRODUCT_ID, buyer.address));
 
-  console.log("\n6. What a consumer sees");
+  console.log("\n6. Resale");
+  await ok("Buyer resells it to a second buyer", as(buyer).transferOwnership(PRODUCT_ID, secondBuyer.address));
+  await rejected("First buyer tries to sell it again", as(buyer).transferOwnership(PRODUCT_ID, outsider.address));
+
+  console.log("\n7. What a consumer sees");
   const p = await trail.getProduct(PRODUCT_ID);
   console.log(`  ${p.productId}  ${p.model}`);
-  console.log(`  Status: ${STATUS[Number(p.status)]}   Held by: ${who(p.currentCustodian)}`);
+  console.log(`  Status: ${STATUS[Number(p.status)]}   Held by: ${who(p.currentCustodian)}   Owner: ${who(await trail.getOwner(PRODUCT_ID))}`);
   console.log("  Repairs:");
   for (const r of await trail.getRepairHistory(PRODUCT_ID)) {
     console.log(`    - ${r.description} (by ${who(r.refurbisher)})`);
@@ -140,14 +161,25 @@ All ports and keys working`;
   console.log("  Inspections:");
   for (const i of await trail.getInspections(PRODUCT_ID)) {
     console.log(`    - report ${i.reportHash} (by ${who(i.inspector)})`);
+    const stored = await trail.getReportCid(PRODUCT_ID, i.reportHash);
+    if (!stored) continue;
+    console.log(`      on IPFS: ${gatewayUrl(stored)}`);
+    try {
+      const fetched = ethers.sha256(await fetchFromIpfs(stored));
+      console.log(`      file fetched from IPFS matches the recorded hash: ${fetched === i.reportHash}`);
+    } catch (e) {
+      console.log(`      could not fetch it to check: ${e.message}`);
+    }
   }
   const tampered = ethers.sha256(ethers.toUtf8Bytes(report.replace("Grade: A", "Grade: A+")));
   console.log(`  Genuine report matches the chain:  ${await trail.verifyInspectionReport(PRODUCT_ID, reportHash)}`);
   console.log(`  Edited report matches the chain:   ${await trail.verifyInspectionReport(PRODUCT_ID, tampered)}`);
 
-  console.log("\n7. History rebuilt from events");
+  console.log("\n8. History rebuilt from events");
   const rows = [];
-  for (const name of ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified"]) {
+  const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified",
+    "InspectionReportStored", "OwnershipTransferred"];
+  for (const name of EVENTS) {
     for (const e of await trail.queryFilter(trail.filters[name]())) {
       if (e.args.productId === PRODUCT_ID) rows.push({ name, e });
     }
@@ -161,11 +193,13 @@ All ports and keys working`;
       StatusUpdated: () => STATUS[Number(a.newStatus)],
       RepairRecorded: () => a.repairDescription,
       InspectionCertified: () => `by ${who(a.inspector)}`,
+      InspectionReportStored: () => `CID ${a.cid}`,
+      OwnershipTransferred: () => `${who(a.from)} -> ${who(a.to)}`,
     }[name]();
-    console.log(`  block ${String(e.blockNumber).padStart(3)}  ${name.padEnd(20)} ${detail}`);
+    console.log(`  block ${String(e.blockNumber).padStart(3)}  ${name.padEnd(22)} ${detail}`);
   }
 
-  console.log("\n8. Gas used");
+  console.log("\n9. Gas used");
   console.table(gasLog);
 
   if (hre.network.name !== "hardhat") {

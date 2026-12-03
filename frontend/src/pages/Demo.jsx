@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONTRACT_ADDRESS } from "../config.js";
-import { readDevice, readHistory, readInspections, readRepairs, readSnapshot } from "../lib/records.js";
+import { readDevice, readHistory, readInspections, readOwners, readRepairs, readSnapshot } from "../lib/records.js";
 import { ACTORS, BLOCKED, STEPS, loadDemoAccounts, newDeviceId, nextStepIndex, reportText, revertReason, sendAs } from "../lib/demo.js";
 import { useAsync } from "../lib/useAsync.js";
 import ReportView from "../components/ReportView.jsx";
@@ -18,6 +18,7 @@ const WHO = [
   [4, "Independently certifies the inspection report."],
   [5, "Puts the device on sale and sells it."],
   [6, "Has no role. Used to show what is refused."],
+  [7, "Buys the device and becomes its owner. Anyone can read and verify the report without an account."],
 ];
 
 // The buyer's view of the same device, refreshed after every action. It is the real report page.
@@ -27,6 +28,7 @@ function LiveDemoReport({ id, version }) {
   const repairs = useAsync(() => readRepairs(id), [id, version], null, keep);
   const inspections = useAsync(() => readInspections(id), [id, version], null, keep);
   const history = useAsync(() => readHistory(id), [id, version], null, keep);
+  const owners = useAsync(() => readOwners(id), [id, version], null, keep);
   if (device.state !== "ready") return <div className="report skeleton" aria-hidden="true"><div className="report-section"><div className="bar" style={{ width: "60%" }} /><div className="bar" style={{ width: "40%" }} /></div></div>;
   return (
     <ReportView
@@ -34,6 +36,7 @@ function LiveDemoReport({ id, version }) {
       repairs={repairs}
       inspections={inspections}
       history={history}
+      owners={owners}
       check={<CheckReport deviceId={id} inspections={inspections} />}
       share={<ShareReport deviceId={id} />}
     />
@@ -90,7 +93,7 @@ export default function Demo() {
   // Sends the actions of one step as the right account(s). Stops at the first refusal.
   async function runStep(index) {
     const step = STEPS[index];
-    for (const a of step.actions({ id, accounts })) {
+    for (const a of await step.actions({ id, accounts })) {
       try {
         const r = await sendAs(a.actor, a.fn, a.args);
         addLog({ kind: "ok", actor: ACTORS[a.actor], fn: a.fn, note: a.note, hash: r.hash, gas: r.gas });
@@ -146,7 +149,7 @@ export default function Demo() {
   if (setup.state === "problem") {
     const msg = {
       chain: "The page can’t reach the local test chain. Start it with npm run node, then deploy with npm run deploy:local.",
-      accounts: "The chain doesn’t have the 7 test accounts the demo needs. Start it with npm run node (the default Hardhat node).",
+      accounts: "The chain doesn’t have the 8 test accounts the demo needs. Start it with npm run node (the default Hardhat node).",
       roles: "The test accounts don’t have their roles yet. Run npm run deploy:local, which assigns them.",
     }[setup.problem];
     return (
@@ -179,7 +182,6 @@ export default function Demo() {
               <dd>{text}</dd>
             </div>
           ))}
-          <div><dt>Buyer</dt><dd>Reads and verifies the report. No account needed.</dd></div>
         </dl>
       </section>
 

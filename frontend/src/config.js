@@ -10,12 +10,19 @@ export const HARDHAT_CHAIN_ID = 31337n;
 const host = window.location.hostname;
 export const RPC_URL = host && host !== "localhost" && host !== "127.0.0.1" ? `http://${host}:8545` : "http://127.0.0.1:8545";
 
+// Inspection report files on IPFS (docs/IPFS_REPORTS.md). Reports are read through a gateway; the default is a
+// local IPFS node's gateway. A hosted site sets VITE_IPFS_GATEWAY, for example https://ipfs.io or a Pinata gateway.
+// The live demo adds report files through the local node's API.
+const trimSlash = (url) => url.replace(/\/+$/, "");
+export const IPFS_GATEWAY = trimSlash(import.meta.env.VITE_IPFS_GATEWAY || "http://127.0.0.1:8080");
+export const IPFS_API_URL = trimSlash(import.meta.env.VITE_IPFS_API_URL || "http://127.0.0.1:5001");
+
 // Indexes match the Role and Status enums in IDeviceTrail.
 export const ROLE_NAMES = ["None", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer"];
 export const STATUS_NAMES = ["Registered", "InTransit", "Refurbishing", "Inspected", "AvailableForSale", "Sold"];
 
 // Human-readable ABI, copied from IDeviceTrail (contracts/DeviceTrail.sol), the role module,
-// the view functions of contracts/RepairInspection.sol, and contracts/Ownership.sol.
+// the view functions of contracts/RepairInspection.sol, contracts/InspectionReports.sol and contracts/Ownership.sol.
 export const ABI = [
   "function getRole(address stakeholder) view returns (uint8)",
   "function registerProduct(string productId, string model)",
@@ -27,6 +34,10 @@ export const ABI = [
   "function getRepairHistory(string productId) view returns (tuple(string description, address refurbisher, uint256 timestamp)[])",
   "function getInspections(string productId) view returns (tuple(bytes32 reportHash, address inspector, uint256 timestamp)[])",
   "function verifyInspectionReport(string productId, bytes32 reportHash) view returns (bool)",
+  // contracts/InspectionReports.sol
+  "function certifyInspectionWithReport(string productId, bytes32 reportHash, string cid)",
+  "function getReportCid(string productId, bytes32 reportHash) view returns (string)",
+  "event InspectionReportStored(string productId, bytes32 reportHash, string cid)",
   // contracts/Ownership.sol
   "function sellDevice(string productId, address buyer)",
   "function transferOwnership(string productId, address newOwner)",

@@ -6,6 +6,7 @@ import "./ProductRegistration.sol";
 import "./CustodyTransfer.sol";
 import "./LifecycleStatus.sol";
 import "./RepairInspection.sol";
+import "./InspectionReports.sol";
 import "./Ownership.sol";
 
 // Final contract: combines every module into the one contract that gets deployed.
@@ -14,6 +15,7 @@ contract DeviceTrail is
     ProductRegistration,
     CustodyTransfer,
     RepairInspection,
+    InspectionReports,
     LifecycleStatus,
     Ownership
 {}

@@ -13,7 +13,7 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![ethers](https://img.shields.io/badge/ethers.js-v6-2535A0)
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-128%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-184%20passing-2EA043)
 
 **CSE 540 · Engineering Blockchain Applications · Fall B 2026 · Team 5**
 
@@ -42,9 +42,10 @@ DeviceTrail records each step in a device's life on an Ethereum smart contract, 
 | 🏭 **Register** | The manufacturer gives each device a unique ID. Duplicates are rejected. |
 | 🚚 **Transfer** | Custody moves between stakeholders, and only the current holder can hand it on. |
 | 🔧 **Repair** | The refurbisher logs every repair and replaced component. |
-| 🔍 **Inspect** | An independent inspector certifies the device. Only the report's SHA-256 hash goes on-chain, so the report stays private but any copy of it can be checked. |
-| 🏷️ **Sell** | The retailer lists the device and marks it sold. |
-| 📱 **Verify** | The buyer scans a QR code and sees the full, tamper-evident history. No wallet needed. |
+| 🔍 **Inspect** | An independent inspector certifies the device. The report file goes to IPFS, and its SHA-256 hash and IPFS address go on-chain, so anyone can fetch the report and prove it hasn't been edited. |
+| 🏷️ **Sell** | The retailer sells the device to a buyer, who is recorded as its owner. |
+| 🔁 **Resell** | The owner can pass the device on, so its history keeps going after resale. |
+| 📱 **Verify** | The buyer scans a QR code and sees the full, tamper-evident history, with the inspection report checked automatically. No wallet needed. |
 
 ---
 
@@ -58,7 +59,7 @@ flowchart LR
     B -->|Refurbisher| C([🔧 Refurbishing])
     C -->|Refurbisher<br/>after a certified inspection| D([🔍 Inspected])
     D -->|Retailer| E([🏷️ AvailableForSale])
-    E -->|Retailer| F([✅ Sold])
+    E -->|Retailer sells to a buyer| F([✅ Sold])
 
     style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     style B fill:#ede9fe,stroke:#7c3aed,color:#3b0764
@@ -67,6 +68,8 @@ flowchart LR
     style E fill:#fce7f3,stroke:#db2777,color:#831843
     style F fill:#d1fae5,stroke:#059669,color:#064e3b
 ```
+
+After the sale the status stays `Sold`, and the owner can pass the device to a new owner as many times as it is resold.
 
 Every move also requires the caller to **hold the device**. The admin assigns roles and nothing more, so even the admin cannot rewrite a device's history.
 
@@ -78,9 +81,10 @@ Every move also requires the caller to **hold the device**. The admin assigns ro
 | **Manufacturer** | Register devices, ship them |
 | **Distributor** | Move devices in transit |
 | **Refurbisher** | Start refurbishing, log repairs, mark devices inspected |
-| **Inspector** | Certify an inspection report hash (without needing custody) |
-| **Retailer** | List devices for sale, mark them sold |
-| **Buyer** | Read everything, with no account or wallet |
+| **Inspector** | Certify an inspection report and store it on IPFS (without needing custody) |
+| **Retailer** | List devices for sale, sell them to a buyer |
+| **Owner** | Pass the device on to a new owner. Needs no role. |
+| **Anyone** | Read everything, with no account or wallet |
 
 ### 🛡️ Rules the contract enforces
 
@@ -90,6 +94,8 @@ Every move also requires the caller to **hold the device**. The admin assigns ro
 - ❌ A device can't be marked `Inspected` until an inspector has certified it
 - ❌ One inspection report can't be reused for a second device
 - ❌ A stage can't be skipped or reversed
+- ❌ Only the current owner can pass a sold device on
+- ⚠️ A report file on IPFS that doesn't match the certified hash is flagged on the report page
 
 Each rejection has a specific revert message, for example `Only the current custodian` or `Invalid status transition`.
 
@@ -112,10 +118,13 @@ npm run node
 # 3. In a second terminal: deploy and assign roles
 npm run deploy:local
 
-# 4. (Optional) Take a sample laptop through its whole lifecycle
+# 4. (Optional) Start IPFS so inspection reports are stored there
+ipfs daemon
+
+# 5. (Optional) Take a sample laptop through its whole lifecycle
 npx hardhat run scripts/demo-lifecycle.js --network localhost
 
-# 5. Start the website
+# 6. Start the website
 cd frontend
 npm install
 npm run dev
@@ -125,6 +134,8 @@ Open the URL Vite prints (usually **http://localhost:5173**) and look up `LAPTOP
 
 > [!TIP]
 > If you restarted the node or deployed more than once, copy the contract address that `deploy:local` printed into [`frontend/src/config.js`](frontend/src/config.js).
+
+IPFS is optional. Without it, reports are certified by their hash only. To install it and allow the website to add files, see [docs/IPFS_REPORTS.md](docs/IPFS_REPORTS.md#running-a-local-ipfs-node). To store a report yourself, run `npm run ipfs:add -- report.pdf`.
 
 The deploy script gives each local test account one role:
 
@@ -139,7 +150,7 @@ The deploy script gives each local test account one role:
 | Page | What it's for |
 |---|---|
 | **Home** `#/` | Look up any device by ID |
-| **Device report** `#/device/<id>` | Status, journey, current holder, repairs, inspections, report check, full history, plus a printable, shareable QR code |
+| **Device report** `#/device/<id>` | Status, journey, current holder or owner, owner history, repairs, inspections with automatic IPFS report verification, report check, full history, plus a printable, shareable QR code |
 | **For manufacturers** `#/partners` | Sign in with MetaMask and register devices |
 
 ---
@@ -154,9 +165,13 @@ flowchart BT
     AC --> PR[ProductRegistration]
     PR --> CT[CustodyTransfer]
     PR --> RI[RepairInspection]
+    PR --> OW[Ownership]
+    RI --> IR[InspectionReports]
     RI --> LS[LifecycleStatus]
     CT --> DT{{DeviceTrail<br/><b>deployed contract</b>}}
+    IR --> DT
     LS --> DT
+    OW --> DT
 ```
 
 | Module | Key functions | Docs |
@@ -165,21 +180,24 @@ flowchart BT
 | [`ProductRegistration`](contracts/ProductRegistration.sol) | `registerProduct`, `getProduct` | [PRODUCT_REGISTRATION.md](docs/PRODUCT_REGISTRATION.md) |
 | [`CustodyTransfer`](contracts/CustodyTransfer.sol) | `transferCustody` | [CUSTODY_AND_QR.md](docs/CUSTODY_AND_QR.md) |
 | [`RepairInspection`](contracts/RepairInspection.sol) | `addRepairRecord`, `certifyInspection`, `verifyInspectionReport` | [REPAIR_INSPECTION.md](docs/REPAIR_INSPECTION.md) |
+| [`InspectionReports`](contracts/InspectionReports.sol) | `certifyInspectionWithReport`, `getReportCid` | [IPFS_REPORTS.md](docs/IPFS_REPORTS.md) |
 | [`LifecycleStatus`](contracts/LifecycleStatus.sol) | `updateStatus` | — |
+| [`Ownership`](contracts/Ownership.sol) | `sellDevice`, `transferOwnership`, `getOwner` | [OWNERSHIP.md](docs/OWNERSHIP.md) |
 | [`DeviceTrail`](contracts/DeviceTrailImpl.sol) | Combines all of the above | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
-**Events:** `RoleAssigned` · `ProductRegistered` · `CustodyTransferred` · `RepairRecorded` · `InspectionCertified` · `StatusUpdated`. The website rebuilds each device's history from these events.
+**Events:** `RoleAssigned` · `ProductRegistered` · `CustodyTransferred` · `RepairRecorded` · `InspectionCertified` · `InspectionReportStored` · `StatusUpdated` · `OwnershipTransferred`. The website rebuilds each device's history from these events.
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-npm test          # 124 smart contract tests
-npm run test:qr   # 4 QR generator tests
+npm test            # 170 smart contract tests
+npm run test:qr     # 4 QR generator tests
+npm run test:ipfs   # 10 IPFS upload tests
 ```
 
-The tests run on Hardhat's in-memory network, so you don't need `npm run node` running.
+The contract tests run on Hardhat's in-memory network and the IPFS tests use a fake network, so you don't need `npm run node` or an IPFS node running.
 
 ---
 
@@ -191,8 +209,9 @@ DeviceTrail/
 ├── test/               Hardhat tests, one file per module
 ├── scripts/
 │   ├── deploy.js           deploy + assign roles, writes deployed.json
-│   └── demo-lifecycle.js   take LAPTOP-SN-001 from registration to sale
+│   └── demo-lifecycle.js   take LAPTOP-SN-001 from registration to sale and resale
 ├── frontend/           React + Vite + ethers buyer-facing site
+├── ipfs/               add inspection reports to IPFS (local node or Pinata)
 ├── qr/                 QR code generator and a standalone verify page
 └── docs/               Per-module design notes
 ```
@@ -207,6 +226,7 @@ DeviceTrail/
 | Frontend | React 18, Vite 5 |
 | Blockchain client | ethers.js v6, MetaMask |
 | QR codes | `qrcode` |
+| Report storage | IPFS (a local Kubo node, or Pinata) |
 | Report integrity | SHA-256 hashes stored on-chain |
 
 ---

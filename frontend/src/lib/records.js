@@ -79,11 +79,19 @@ export async function readRepairs(id) {
   return Promise.all(list.map(async (r) => ({ description: r.description, company: await company(r.refurbisher), when: dateOf(r.timestamp) })));
 }
 
-// Certified inspections, oldest first: { reportId, company, when }
+// Certified inspections, oldest first: { reportId, cid, company, when }
+// cid is the report file's IPFS CID, or null when it was certified by hash only. getReportCid is missing on
+// contracts deployed before the IPFS module, so a failed call also means "no CID".
 export async function readInspections(id) {
+  const c = records();
   const company = companyLookup();
-  const list = await records().getInspections(id);
-  return Promise.all(list.map(async (r) => ({ reportId: r.reportHash, company: await company(r.inspector), when: dateOf(r.timestamp) })));
+  const list = await c.getInspections(id);
+  return Promise.all(list.map(async (r) => ({
+    reportId: r.reportHash,
+    cid: (await c.getReportCid(id, r.reportHash).catch(() => "")) || null,
+    company: await company(r.inspector),
+    when: dateOf(r.timestamp),
+  })));
 }
 
 // SHA-256 of the file's bytes as 0x + 64 hex characters, the same convention as docs/REPAIR_INSPECTION.md.
@@ -93,7 +101,7 @@ export const fingerprintOf = (bytes) => sha256(bytes);
 // True only if this exact file fingerprint was certified for this device.
 export const reportMatches = (id, fingerprint) => records().verifyInspectionReport(id, fingerprint);
 
-const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified", "OwnershipTransferred"];
+const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified", "InspectionReportStored", "OwnershipTransferred"];
 
 // The device's full story, built from the contract's events and written in plain words: { key, title, detail, when }
 export async function readHistory(id) {
@@ -101,7 +109,7 @@ export async function readHistory(id) {
   const company = companyLookup();
 
   // The product ID is not an indexed event field, so fetch each event type and filter here.
-  // OwnershipTransferred does not exist on contracts deployed before the ownership module: skip it there.
+  // OwnershipTransferred and InspectionReportStored do not exist on contracts deployed before their modules: skip them there.
   const events = (await Promise.all(EVENTS.map((name) => c.queryFilter(c.filters[name]()).catch(() => []))))
     .flat()
     .filter((e) => e.args.productId === id)
@@ -130,6 +138,8 @@ export async function readHistory(id) {
         return { title: "Repair recorded", detail: a.repairDescription };
       case "InspectionCertified":
         return { title: "Inspection certified", detail: `by ${article(await company(a.inspector))} · report ID ${shortHash(a.reportHash)}` };
+      case "InspectionReportStored":
+        return { title: "Inspection report stored on IPFS", detail: `Report ID ${shortHash(a.reportHash)} · IPFS ${a.cid}` };
       case "OwnershipTransferred":
         return saleNumber.get(e) === 0
           ? { title: "Sold to its first owner", detail: `Sold by ${article(await company(a.from))} to ${article(ownerName(await company(a.to)))}` }

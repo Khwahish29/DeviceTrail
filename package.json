@@ -9,7 +9,9 @@
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "qr": "node qr/generate.js",
     "verify-page": "node qr/serve.js",
-    "test:qr": "node --test qr/generate.test.js"
+    "test:qr": "node --test qr/generate.test.js",
+    "ipfs:add": "node ipfs/add.js",
+    "test:ipfs": "node --test ipfs/client.test.js"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",

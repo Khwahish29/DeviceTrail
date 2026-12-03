@@ -3,7 +3,7 @@
 React + Vite + ethers v6. Three pages:
 
 - **Home** (`#/`): check a device by ID, with a sample report that shows what a real one contains.
-- **Device report** (`#/device/<id>`): status, journey, who holds it, repairs, inspections, a check for an inspection report file, and the full history. Works without a wallet. Print or save as PDF from the page.
+- **Device report** (`#/device/<id>`): status, journey, who holds it, repairs, inspections (with an automatic check of report files stored on IPFS), a check for an inspection report file, and the full history. Works without a wallet. Print or save as PDF from the page.
 - **For manufacturers** (`#/partners`): sign in with a wallet and register devices (Manufacturer role only).
 - **Live demo** (`#/demo`): walks one laptop through the whole workflow for a presentation. See "Live demo" below.
 
@@ -14,7 +14,7 @@ From the repo root:
 1. Start the local chain (keep it running): `npm run node`
 2. In a second terminal, deploy: `npm run deploy:local`
 3. `CONTRACT_ADDRESS` in `frontend/src/config.js` already holds the address from the first deploy on a freshly started node. If you restarted the node or deployed more than once, copy the address that `npm run deploy:local` printed (also in `deployed.json`) into `config.js`.
-4. Optional, to see a full history right away: `npx hardhat run scripts/demo-lifecycle.js --network localhost` registers `LAPTOP-SN-001` and takes it from registration to sale.
+4. Optional, to see a full history right away: `npx hardhat run scripts/demo-lifecycle.js --network localhost` registers `LAPTOP-SN-001` and takes it from registration to sale and a resale. Start an IPFS node first (`ipfs daemon`, see `docs/IPFS_REPORTS.md`) so its inspection report is stored on IPFS and the report page can verify it.
 5. Start the app:
 
 ```bash
@@ -55,6 +55,14 @@ The base URL must match the address and port Vite is really using. If Vite print
 Meet's standalone page still works as well: `npm run verify-page`, then open http://localhost:8080/verify.html.
 
 **Scanning with a phone.** A QR code that says `localhost` only works on the computer that made it. Open the site using your computer's address on the Wi-Fi (for example `http://192.168.1.20:5173/`), start Vite with `npm run dev -- --host`, and start the node with `npx hardhat node --hostname 0.0.0.0`. The site reads from the node on the same host as the page it was opened from. QR codes made from that address then open on the phone.
+
+## IPFS report files
+
+When an inspection's report file is on IPFS, the report shows a **Report file** link and checks the file automatically: it fetches the file from an IPFS gateway, hashes it, and shows *Verified* only if the hash equals the one the inspector certified. In the live demo, step 7 adds the report to a local IPFS node first.
+
+Both need a local IPFS node (`ipfs daemon`). Setup, including the one-time settings that let the demo add files from the browser, is in `docs/IPFS_REPORTS.md`. Without a node, reports say they couldn't reach IPFS, and the demo certifies by fingerprint only.
+
+To read files from another gateway (for a hosted site), put `VITE_IPFS_GATEWAY=https://ipfs.io` in `frontend/.env.local`.
 
 ## Notes
 
