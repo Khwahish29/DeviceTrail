@@ -82,7 +82,25 @@ export default function App() {
 
   async function switchNetwork() {
     try {
-      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HARDHAT_HEX }] });
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HARDHAT_HEX }] });
+      } catch (e) {
+        // The wallet does not know this network yet (error 4902), so add it, which also switches to it.
+        if (e.code === 4902 || e.code === -32603 || /unrecognized chain/i.test(e.message || "")) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: HARDHAT_HEX,
+              chainName: "Hardhat Local",
+              rpcUrls: ["http://127.0.0.1:8545"],
+              nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+            }],
+          });
+        } else {
+          throw e;
+        }
+      }
+      setConnectError(null);
     } catch (e) {
       setConnectError("We couldn’t switch networks automatically. Switch to the DeviceTrail test network in your wallet, then sign in again.");
       addTech({ lastError: e.shortMessage || e.message });
