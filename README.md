@@ -184,7 +184,7 @@ flowchart BT
 | [`InspectionReports`](contracts/InspectionReports.sol) | `certifyInspectionWithReport`, `getReportCid` | [IPFS_REPORTS.md](docs/IPFS_REPORTS.md) |
 | [`LifecycleStatus`](contracts/LifecycleStatus.sol) | `updateStatus` | — |
 | [`Ownership`](contracts/Ownership.sol) | `sellDevice`, `transferOwnership`, `getOwner` | [OWNERSHIP.md](docs/OWNERSHIP.md) |
-| [`DeviceTrail`](contracts/DeviceTrailImpl.sol) | Combines all of the above | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| [`DeviceTrail`](contracts/DeviceTrailImpl.sol) | Combines all of the above | [DEPLOYMENT.md](docs/DEPLOYMENT.md) (local) · [SEPOLIA_DEPLOYMENT.md](docs/SEPOLIA_DEPLOYMENT.md) (testnet) |
 
 **Events:** `RoleAssigned` · `RoleRevoked` · `Paused` · `Unpaused` · `ProductRegistered` · `CustodyTransferred` · `RepairRecorded` · `InspectionCertified` · `InspectionReportStored` · `StatusUpdated` · `OwnershipTransferred`. The website rebuilds each device's history from these events.
 
@@ -210,7 +210,10 @@ DeviceTrail/
 ├── test/               Hardhat tests, one file per module
 ├── scripts/
 │   ├── deploy.js           deploy + assign roles, writes deployed.json
+│   ├── deploy-sepolia.js   deploy to Sepolia, assign roles, verify on Etherscan
+│   ├── verify-sepolia.js   re-run Etherscan verification
 │   └── demo-lifecycle.js   take LAPTOP-SN-001 from registration to sale and resale
+├── deployments/        sepolia.json: the live testnet contract address
 ├── frontend/           React + Vite + ethers buyer-facing site
 ├── ipfs/               add inspection reports to IPFS (local node or Pinata)
 ├── qr/                 QR code generator and a standalone verify page

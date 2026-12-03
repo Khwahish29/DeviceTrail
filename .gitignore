@@ -8,3 +8,4 @@ deployed.json
 frontend/dist/
 .DS_Store
 package-lock.json
+sepolia-roles.json

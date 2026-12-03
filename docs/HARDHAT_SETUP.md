@@ -18,6 +18,7 @@
 - Solidity compiler 0.8.28. Contracts use `pragma solidity ^0.8.20`.
 - The `hardhat-toolbox` plugin provides ethers v6, Chai matchers and the local test network.
 - One extra network, `localhost`, points to `http://127.0.0.1:8545`. That is the chain started by `npm run node`.
+- A `sepolia` network is added only when the `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` Hardhat variables are set. Secrets live in `npx hardhat vars`, never in the repo.
 
 ## npm scripts
 
@@ -27,6 +28,8 @@
 | `npm test` | Runs all tests on Hardhat's in-memory network |
 | `npm run node` | Starts a local chain with funded test accounts |
 | `npm run deploy:local` | Deploys to that chain and writes `deployed.json` |
+| `npm run deploy:sepolia` | Deploys to the Sepolia testnet and verifies on Etherscan (see [SEPOLIA_DEPLOYMENT.md](SEPOLIA_DEPLOYMENT.md)) |
+| `npm run verify:sepolia` | Re-runs Etherscan verification for `deployments/sepolia.json` |
 
 ## First run
 
