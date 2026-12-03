@@ -189,6 +189,18 @@ flowchart BT
 
 ---
 
+## 📚 Developer guides
+
+| Guide | What it covers |
+|---|---|
+| [HARDHAT_SETUP.md](docs/HARDHAT_SETUP.md) | Project layout, compiler and network config, every npm script, first run |
+| [MODULES.md](docs/MODULES.md) | How the modules combine into the deployed contract, and the rules for writing a new one |
+| [ROLE_WALKTHROUGH.md](docs/ROLE_WALKTHROUGH.md) | Worked example: assigning, reading, changing and removing roles in the Hardhat console |
+| [ROLES_TESTS.md](docs/ROLES_TESTS.md) | What the roles and deploy-script tests check |
+| [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common compile, deploy and git errors, with the fix for each |
+
+---
+
 ## 🧪 Testing
 
 ```bash
