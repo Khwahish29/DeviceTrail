@@ -35,6 +35,7 @@ abstract contract RepairInspection is ProductRegistration {
     // being refurbished.
     function addRepairRecord(string calldata productId, string calldata repairDescription)
         external
+        whenNotPaused
         onlyRole(Role.Refurbisher)
     {
         Product storage p = _load(productId);
@@ -50,6 +51,7 @@ abstract contract RepairInspection is ProductRegistration {
     // The report itself stays off-chain; only its hash is stored.
     function certifyInspection(string calldata productId, bytes32 reportHash)
         external
+        whenNotPaused
         onlyRole(Role.Inspector)
     {
         _certifyInspection(productId, reportHash);

@@ -31,7 +31,7 @@ abstract contract LifecycleStatus is RepairInspection {
 
     // Checks run in a fixed order so every failure has one predictable reason.
     // The admin has no special power here: same rule as transferCustody.
-    function updateStatus(string calldata productId, Status newStatus) external {
+    function updateStatus(string calldata productId, Status newStatus) external whenNotPaused {
         Product storage p = _load(productId);
 
         Role role = getRole(msg.sender);

@@ -29,6 +29,7 @@ abstract contract InspectionReports is RepairInspection {
     // (as certifyInspection does) and then InspectionReportStored.
     function certifyInspectionWithReport(string calldata productId, bytes32 reportHash, string calldata cid)
         external
+        whenNotPaused
         onlyRole(Role.Inspector)
     {
         _certifyInspection(productId, reportHash);

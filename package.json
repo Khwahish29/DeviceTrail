@@ -11,7 +11,9 @@
     "verify-page": "node qr/serve.js",
     "test:qr": "node --test qr/generate.test.js",
     "ipfs:add": "node ipfs/add.js",
-    "test:ipfs": "node --test ipfs/client.test.js"
+    "test:ipfs": "node --test ipfs/client.test.js",
+    "deploy:sepolia": "hardhat run scripts/deploy-sepolia.js --network sepolia",
+    "verify:sepolia": "hardhat run scripts/verify-sepolia.js --network sepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",

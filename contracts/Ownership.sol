@@ -23,7 +23,7 @@ abstract contract Ownership is ProductRegistration {
     // The Retailer holding the device sells it to a buyer. Works from AvailableForSale
     // (the device becomes Sold here) or from Sold when the sale was recorded with
     // updateStatus and no buyer yet.
-    function sellDevice(string calldata productId, address buyer) external onlyRole(Role.Retailer) {
+    function sellDevice(string calldata productId, address buyer) external whenNotPaused onlyRole(Role.Retailer) {
         Product storage p = _load(productId);
         require(msg.sender == p.currentCustodian, "Only the current custodian");
         bytes32 key = _key(productId);
@@ -44,7 +44,7 @@ abstract contract Ownership is ProductRegistration {
     }
 
     // The current owner hands the device to a new owner (a private resale or a gift).
-    function transferOwnership(string calldata productId, address newOwner) external {
+    function transferOwnership(string calldata productId, address newOwner) external whenNotPaused {
         Product storage p = _load(productId);
         bytes32 key = _key(productId);
         address current = owners[key];
