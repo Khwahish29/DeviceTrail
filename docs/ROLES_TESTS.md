@@ -15,6 +15,23 @@ The roles module is tested through `contracts/mocks/AccessControlMock.sol`. The 
 | rejects role assignment from a non-admin | reverts with "Only admin" |
 | rejects the zero address | reverts with "Zero address" |
 | onlyRole accepts the right role and rejects every other one | reverts with "Caller has the wrong role" |
+| revokeRole removes the role and emits RoleRevoked with the old role | role is None, event carries the previous role |
+| revokeRole stops the revoked account from using its old role | reverts with "Caller has the wrong role" |
+| revokeRole rejects an address with no role, and a non-admin | "No role to revoke", "Only admin" |
+| pause switch: starts unpaused, pause/unpause with events | `paused()` flips, `Paused`/`Unpaused` emitted |
+| pause switch: non-admin, double pause, unpause when not paused | "Only admin", "Already paused", "Not paused" |
+| roles can still be managed while paused | assignRole and revokeRole work while paused |
+
+## `test/Pause.test.js`
+
+Uses the full `DeviceTrail` contract.
+
+| Test | What it checks |
+|---|---|
+| blocks every write function while paused | all 8 write functions revert with "Contract is paused" |
+| keeps reads working while paused | getProduct and getRole still answer |
+| lets records be added again after unpause | transferCustody works again |
+| a revoked manufacturer can no longer register devices | new registration rejected, old device still on record |
 
 ## `test/deploy.test.js`
 

@@ -22,6 +22,7 @@ abstract contract ProductRegistration is AccessControl {
 
     function registerProduct(string calldata productId, string calldata model)
         external
+        whenNotPaused
         onlyRole(Role.Manufacturer)
     {
         require(bytes(productId).length > 0, "Empty product ID");

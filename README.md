@@ -77,7 +77,7 @@ Every move also requires the caller to **hold the device**. The admin assigns ro
 
 | Role | Can do |
 |---|---|
-| **Admin** | Assign roles to stakeholders |
+| **Admin** | Assign and revoke roles, pause the contract in an emergency |
 | **Manufacturer** | Register devices, ship them |
 | **Distributor** | Move devices in transit |
 | **Refurbisher** | Start refurbishing, log repairs, mark devices inspected |
@@ -95,6 +95,7 @@ Every move also requires the caller to **hold the device**. The admin assigns ro
 - ❌ One inspection report can't be reused for a second device
 - ❌ A stage can't be skipped or reversed
 - ❌ Only the current owner can pass a sold device on
+- ❌ Nothing can be recorded while the admin has paused the contract (reads still work)
 - ⚠️ A report file on IPFS that doesn't match the certified hash is flagged on the report page
 
 Each rejection has a specific revert message, for example `Only the current custodian` or `Invalid status transition`.
@@ -176,7 +177,7 @@ flowchart BT
 
 | Module | Key functions | Docs |
 |---|---|---|
-| [`AccessControl`](contracts/AccessControl.sol) | `assignRole`, `getRole` | [ACCESS_CONTROL.md](docs/ACCESS_CONTROL.md) |
+| [`AccessControl`](contracts/AccessControl.sol) | `assignRole`, `revokeRole`, `getRole`, `pause`, `unpause` | [ACCESS_CONTROL.md](docs/ACCESS_CONTROL.md) |
 | [`ProductRegistration`](contracts/ProductRegistration.sol) | `registerProduct`, `getProduct` | [PRODUCT_REGISTRATION.md](docs/PRODUCT_REGISTRATION.md) |
 | [`CustodyTransfer`](contracts/CustodyTransfer.sol) | `transferCustody` | [CUSTODY_AND_QR.md](docs/CUSTODY_AND_QR.md) |
 | [`RepairInspection`](contracts/RepairInspection.sol) | `addRepairRecord`, `certifyInspection`, `verifyInspectionReport` | [REPAIR_INSPECTION.md](docs/REPAIR_INSPECTION.md) |
@@ -185,14 +186,14 @@ flowchart BT
 | [`Ownership`](contracts/Ownership.sol) | `sellDevice`, `transferOwnership`, `getOwner` | [OWNERSHIP.md](docs/OWNERSHIP.md) |
 | [`DeviceTrail`](contracts/DeviceTrailImpl.sol) | Combines all of the above | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
-**Events:** `RoleAssigned` · `ProductRegistered` · `CustodyTransferred` · `RepairRecorded` · `InspectionCertified` · `InspectionReportStored` · `StatusUpdated` · `OwnershipTransferred`. The website rebuilds each device's history from these events.
+**Events:** `RoleAssigned` · `RoleRevoked` · `Paused` · `Unpaused` · `ProductRegistered` · `CustodyTransferred` · `RepairRecorded` · `InspectionCertified` · `InspectionReportStored` · `StatusUpdated` · `OwnershipTransferred`. The website rebuilds each device's history from these events.
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-npm test            # 170 smart contract tests
+npm test            # 183 smart contract tests
 npm run test:qr     # 4 QR generator tests
 npm run test:ipfs   # 10 IPFS upload tests
 ```
