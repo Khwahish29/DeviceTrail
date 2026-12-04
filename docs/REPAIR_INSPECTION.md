@@ -78,7 +78,7 @@ This is optional and up to the lifecycle module. If it is added, any test that m
 
 ## Lifecycle demo (`scripts/demo-lifecycle.js`)
 
-Walks one laptop through registration, transit, refurbishment (three repairs), inspection, sale to a buyer and a resale. The inspection report is added to IPFS and certified with `certifyInspectionWithReport` (docs/IPFS_REPORTS.md); with no IPFS node running and no `PINATA_JWT`, the script says so and certifies the hash only. Along the way it shows six actions being rejected:
+Walks one laptop through registration, transit, refurbishment (three repairs), inspection, sale to a buyer and a resale, then shows a recall and a flag (both cleared by the admin), a role being revoked and given back, and the emergency pause. The inspection report is added to IPFS and certified with `certifyInspectionWithReport` (docs/IPFS_REPORTS.md); with no IPFS node running and no `PINATA_JWT`, the script says so and certifies the hash only. Along the way it shows eleven actions being rejected:
 
 | Rejected action | Reason |
 |---|---|
@@ -88,8 +88,15 @@ Walks one laptop through registration, transit, refurbishment (three repairs), i
 | The Refurbisher certifying its own work | `Caller has the wrong role` |
 | Certifying the same report twice | `Report already certified` |
 | The first buyer reselling after passing the device on | `Only the current owner` |
+| A Retailer recalling the device | `Caller has the wrong role` |
+| Flagging a device that is already recalled | `Device already flagged` |
+| An Inspector whose role was revoked flagging the device | `Caller has the wrong role` |
+| Registering a device while the contract is paused | `Contract is paused` |
+| Reselling while the contract is paused | `Contract is paused` |
 
-It then prints what a consumer sees (status, holder, owner, repairs, inspections, a check that the file fetched back from IPFS matches the recorded hash, and a check that an edited report fails), the full history rebuilt from events, and the gas used by each step.
+The script leaves the contract as it found it: it clears the flags it raised, gives the revoked role back and unpauses, even if a step fails while paused. So the website keeps working on the same local node afterwards.
+
+It then prints what a consumer sees (status, holder, owner, any warning, repairs, inspections, a check that the file fetched back from IPFS matches the recorded hash, and a check that an edited report fails), the full history rebuilt from events, and the gas used by each step.
 
 Run it on its own (deploys a fresh contract in memory):
 
