@@ -1,4 +1,4 @@
-// Serves the read-only verify page on http://localhost:8080 (no extra packages needed).
+// Serves the read-only verify page on http://localhost:8090 (no extra packages needed).
 //
 //   npm run verify-page
 //   HOST=0.0.0.0 npm run verify-page     (so a phone on the same Wi-Fi can open it)
@@ -9,7 +9,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const PORT = Number(process.env.PORT) || 8080;
+const PORT = Number(process.env.PORT) || 8090;
 const HOST = process.env.HOST || "127.0.0.1";
 const QR_DIR = __dirname;
 const DEPLOYED = path.join(__dirname, "..", "deployed.json");

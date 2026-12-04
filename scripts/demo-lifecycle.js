@@ -203,7 +203,7 @@ All ports and keys working`;
   console.table(gasLog);
 
   if (hre.network.name !== "hardhat") {
-    console.log(`\nOpen the QR page for this device: http://localhost:8080/verify.html?productId=${PRODUCT_ID}`);
+    console.log(`\nOpen the QR page for this device: http://localhost:8090/verify.html?productId=${PRODUCT_ID}`);
   }
 }
 

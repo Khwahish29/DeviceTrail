@@ -84,7 +84,7 @@ and each time:
 ipfs daemon
 ```
 
-The node's gateway uses port 8080, the same port as the standalone QR verify page (`npm run verify-page`). To run both, move the gateway with `ipfs config Addresses.Gateway /ip4/127.0.0.1/tcp/8081` and set `IPFS_GATEWAY` (scripts) and `VITE_IPFS_GATEWAY` (website) to `http://127.0.0.1:8081`.
+The node's gateway uses port 8080. The standalone QR verify page (`npm run verify-page`) uses port 8090, so both can run at the same time with no extra setup.
 
 Without a node or `PINATA_JWT`, nothing breaks: the demo script and the live demo certify the report by its hash only and say so.
 

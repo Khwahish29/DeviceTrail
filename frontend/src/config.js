@@ -51,9 +51,10 @@ export const ABI = [
   "function clearFlag(string productId)",
   "function getFlag(string productId) view returns (tuple(uint8 kind, string reason, address by, uint256 timestamp))",
   "function isFlagged(string productId) view returns (bool)",
-  "event DeviceRecalled(string productId, address by, string reason)",
-  "event DeviceFlagged(string productId, address by, uint8 kind, string reason)",
-  "event FlagCleared(string productId, address by, uint8 previousKind)",
+  // `by` is indexed in the contract, so it must be marked indexed here too or ethers decodes these events wrongly.
+  "event DeviceRecalled(string productId, address indexed by, string reason)",
+  "event DeviceFlagged(string productId, address indexed by, uint8 kind, string reason)",
+  "event FlagCleared(string productId, address indexed by, uint8 previousKind)",
   "event ProductRegistered(string productId, address manufacturer)",
   "event CustodyTransferred(string productId, address from, address to)",
   "event RepairRecorded(string productId, string repairDescription)",

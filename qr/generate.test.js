@@ -13,8 +13,8 @@ test("builds the verify page URL with the productId", () => {
 
 test("uses a custom base URL, e.g. a LAN address for phones", () => {
   assert.strictEqual(
-    verifyUrl("PHONE-1", "http://192.168.1.20:8080/verify.html"),
-    "http://192.168.1.20:8080/verify.html?productId=PHONE-1",
+    verifyUrl("PHONE-1", "http://192.168.1.20:8090/verify.html"),
+    "http://192.168.1.20:8090/verify.html?productId=PHONE-1",
   );
 });
 
