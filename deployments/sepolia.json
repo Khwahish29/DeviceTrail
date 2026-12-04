@@ -1,0 +1,10 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "contract": "0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4",
+  "admin": "0xCa2a20103FDF6a2FDFdFa1F604a6Ec751D6AA469",
+  "deployTx": "0xff7dece63234f240f758ae20abf429452e4bb372766a1f52e4e8e093585dfc53",
+  "blockNumber": 12267504,
+  "deployedAt": "2026-12-04T05:06:13.282Z",
+  "roles": {}
+}
