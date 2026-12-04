@@ -42,6 +42,12 @@ const MESSAGES = [
   ["Only the current owner", () => "Only the device’s current owner can pass it to a new owner."],
   ["Already the owner", () => "That account already owns this device. Enter the new owner’s address."],
   ["Only admin", () => "Only the DeviceTrail administrator can do this."],
+  // contracts/AccessControl.sol: the admin's emergency pause.
+  ["Contract is paused", () => "DeviceTrail is paused by its administrator, so no changes can be saved right now. Try again later."],
+  // contracts/RecallFlagging.sol
+  ["Device already flagged", () => "This device is already recalled or flagged."],
+  ["Device is not flagged", () => "This device has no recall or flag to clear."],
+  ["Invalid flag", () => "A device can only be flagged as stolen or defective."],
 ];
 
 // { kind: "info" | "warn" | "err", text, reason? }. reason (the raw message) is set only when it should go to the
