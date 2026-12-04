@@ -13,7 +13,7 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![ethers](https://img.shields.io/badge/ethers.js-v6-2535A0)
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-184%20passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-236%20passing-2EA043)
 
 **CSE 540 · Engineering Blockchain Applications · Fall B 2026 · Team 5**
 
@@ -220,7 +220,7 @@ flowchart BT
 ## 🧪 Testing
 
 ```bash
-npm test            # 201 smart contract and deploy script tests
+npm test            # 222 smart contract and deploy script tests
 npm run test:qr     # 4 QR generator tests
 npm run test:ipfs   # 10 IPFS upload tests
 ```
