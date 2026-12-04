@@ -31,12 +31,12 @@ Products live in the registration module's shared storage (`docs/PRODUCT_REGISTR
 npm run qr -- LAPTOP-SN-001
 ```
 
-Writes `qr/samples/LAPTOP-SN-001.png`, which encodes `http://localhost:8080/verify.html?productId=LAPTOP-SN-001`. Product IDs may use letters, digits, `.`, `_` and `-` (1-64 characters).
+Writes `qr/samples/LAPTOP-SN-001.png`, which encodes `http://localhost:8090/verify.html?productId=LAPTOP-SN-001`. Product IDs may use letters, digits, `.`, `_` and `-` (1-64 characters).
 
 To scan with a phone on the same Wi-Fi, encode your computer's LAN address instead:
 
 ```bash
-npm run qr -- LAPTOP-SN-001 --base http://192.168.1.20:8080/verify.html
+npm run qr -- LAPTOP-SN-001 --base http://192.168.1.20:8090/verify.html
 ```
 
 Tests: `npm run test:qr`.
@@ -48,7 +48,7 @@ Shows a device's model, status, current holder (with role), and full history bui
 ```bash
 npm run node             # terminal 1: local blockchain
 npm run deploy:local     # writes deployed.json
-npm run verify-page      # terminal 2: serves http://localhost:8080/verify.html
+npm run verify-page      # terminal 2: serves http://localhost:8090/verify.html
 ```
 
 The page reads the contract address from `/deployed.json` and talks to the node at `http://<page host>:8545`. Both can be overridden in the URL: `?contract=0x...&rpc=http://...`.

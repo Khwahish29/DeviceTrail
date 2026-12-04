@@ -1,7 +1,7 @@
 // Makes a QR code that opens the read-only verify page for one product.
 //
 //   npm run qr -- LAPTOP-SN-001
-//   npm run qr -- LAPTOP-SN-001 --base http://192.168.1.20:8080/verify.html   (scan from a phone)
+//   npm run qr -- LAPTOP-SN-001 --base http://192.168.1.20:8090/verify.html   (scan from a phone)
 //
 // Writes qr/samples/<productId>.png and prints the URL it encodes.
 
@@ -9,7 +9,7 @@ const path = require("path");
 const fs = require("fs");
 const QRCode = require("qrcode");
 
-const DEFAULT_BASE = "http://localhost:8080/verify.html";
+const DEFAULT_BASE = "http://localhost:8090/verify.html";
 const DEFAULT_OUT_DIR = path.join(__dirname, "samples");
 
 // Product IDs become file names, so keep them to safe characters.

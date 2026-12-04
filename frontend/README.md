@@ -52,7 +52,7 @@ npm run qr -- LAPTOP-SN-001 --base http://localhost:5173/
 
 The base URL must match the address and port Vite is really using. If Vite printed another port (for example 5174), use `--base http://localhost:5174/`. Links with `?id=` work too.
 
-Meet's standalone page still works as well: `npm run verify-page`, then open http://localhost:8080/verify.html.
+Meet's standalone page still works as well: `npm run verify-page`, then open http://localhost:8090/verify.html.
 
 **Scanning with a phone.** A QR code that says `localhost` only works on the computer that made it. Open the site using your computer's address on the Wi-Fi (for example `http://192.168.1.20:5173/`), start Vite with `npm run dev -- --host`, and start the node with `npx hardhat node --hostname 0.0.0.0`. The site reads from the node on the same host as the page it was opened from. QR codes made from that address then open on the phone.
 
