@@ -18,6 +18,7 @@
 **CSE 540 · Engineering Blockchain Applications · Fall B 2026 · Team 5**
 
 [How it works](#-how-it-works) ·
+[Live on Sepolia](#-live-on-sepolia) ·
 [Quick start](#-quick-start) ·
 [The website](#-the-website) ·
 [Smart contracts](#-smart-contracts) ·
@@ -99,6 +100,20 @@ Every move also requires the caller to **hold the device**. The admin assigns ro
 - ⚠️ A report file on IPFS that doesn't match the certified hash is flagged on the report page
 
 Each rejection has a specific revert message, for example `Only the current custodian` or `Invalid status transition`.
+
+---
+
+## 🔗 Live on Sepolia
+
+DeviceTrail is deployed on the Sepolia testnet, with its source code verified on Etherscan.
+
+| | |
+|---|---|
+| **Contract** | [`0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4`](https://sepolia.etherscan.io/address/0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4) |
+| **Verified source** | [View on Etherscan](https://sepolia.etherscan.io/address/0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4#code) |
+| **Network** | Sepolia (chain ID 11155111) |
+
+Anyone can read device records from Etherscan's **Read Contract** tab, with no wallet needed. The full deployment record is in [`deployments/sepolia.json`](deployments/sepolia.json). To deploy your own copy, see [SEPOLIA_DEPLOYMENT.md](docs/SEPOLIA_DEPLOYMENT.md).
 
 ---
 
