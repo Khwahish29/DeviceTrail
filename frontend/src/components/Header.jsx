@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { ENABLE_DEMO } from "../config.js";
 import { Wordmark } from "./Brand.jsx";
 
 const LINKS = [
   { href: "#/check", label: "Check a device", match: (r) => r.name === "home" && (!r.target || r.target === "check") },
   { href: "#/how", label: "How it works", match: (r) => r.name === "home" && r.target === "how" },
-  { href: "#/partners", label: "For manufacturers", match: (r) => r.name === "partners" },
-  { href: "#/demo", label: "Live demo", match: (r) => r.name === "demo" },
+  { href: "#/partners", label: "For partners", match: (r) => r.name === "partners" },
+  // The live demo needs the local test network's accounts, so it is hidden on a hosted (public network) site.
+  ...(ENABLE_DEMO ? [{ href: "#/demo", label: "Live demo", match: (r) => r.name === "demo" }] : []),
 ];
 
 export default function Header({ route, wallet, connecting, onSignIn, onSignOut }) {

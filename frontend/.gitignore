@@ -1,2 +1,7 @@
 node_modules
 dist
+
+# Local settings. .env.example is committed and holds no secrets.
+.env
+.env.local
+.env.*.local

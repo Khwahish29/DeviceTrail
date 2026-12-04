@@ -1,11 +1,12 @@
 import { Contract, JsonRpcProvider, sha256, toUtf8Bytes } from "ethers";
-import { ABI, CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, ROLE_NAMES, RPC_URL } from "../config.js";
+import { ABI, CHAIN_ID, CONTRACT_ADDRESS, ROLE_NAMES, RPC_URL } from "../config.js";
+import { revertReason } from "./contractErrors.js";
 import { addToLocalIpfs, shortCid } from "./ipfs.js";
 
 // Demo only. The local test chain keeps its accounts unlocked, so the page can send a call as any of them
 // without a wallet. Same account order as scripts/deploy.js: 0 admin, 1 to 5 the five roles, 6 has no role,
 // 7 is the buyer (buyers need no role).
-const demoProvider = new JsonRpcProvider(RPC_URL, Number(HARDHAT_CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
+const demoProvider = new JsonRpcProvider(RPC_URL, Number(CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
 demoProvider.pollingInterval = 400;
 
 export const ACTORS = ["Administrator", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer", "Outsider", "Buyer"];
@@ -38,12 +39,8 @@ export async function sendAs(index, fn, args) {
   return { hash: tx.hash, gas: Number(receipt.gasUsed) };
 }
 
-// The contract's own message, for example "Caller has the wrong role".
-export function revertReason(err) {
-  const parts = [err.reason, err.revert?.args?.[0], err.info?.error?.message, err.shortMessage, err.message].filter(Boolean);
-  const fromText = parts.join(" | ").match(/reason string '([^']*)'/);
-  return fromText ? fromText[1] : parts[0] || "The call failed";
-}
+// The contract's own message, for example "Caller has the wrong role" (shared with the partner dashboard).
+export { revertReason };
 
 // The inspection report used in the demo. The file goes to IPFS; its SHA-256 and IPFS CID go into the contract
 // (docs/REPAIR_INSPECTION.md, docs/IPFS_REPORTS.md).

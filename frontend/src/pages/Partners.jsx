@@ -1,64 +1,180 @@
-import { useId, useState } from "react";
-import { Contract } from "ethers";
-import { ABI, CONTRACT_ADDRESS } from "../config.js";
+import { useCallback, useId, useMemo, useState } from "react";
+import { Contract, ZeroAddress } from "ethers";
+import { ABI, CONTRACT_ADDRESS, NETWORK_NAME, ROLE_NAMES } from "../config.js";
+import { HOLDER_FALLBACK, OWNER_LABEL, STAGES, STAGE_TONE } from "../labels.js";
 import { deviceHref } from "../router.js";
-import { CheckIcon, Notice, Spinner } from "../components/ui.jsx";
-
-const STEPS = ["Confirm in your wallet", "Saving", "Done"];
+import { revertReason } from "../lib/contractErrors.js";
+import { ROLE_SUMMARY, actionsFor, sameAddress } from "../lib/partnerRules.js";
+import { PartnerAction, TxProgress, useTx } from "../components/PartnerActions.jsx";
+import { Notice, Spinner, shortId, withArticle } from "../components/ui.jsx";
 
 // The QR generator accepts only these characters, so IDs that use anything else could never get a QR code.
 const VALID_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
-// Turns a wallet or contract failure into one plain sentence that says what to do next.
-function explain(err, id) {
-  if (err.code === "ACTION_REJECTED") return { kind: "info", text: "You cancelled in your wallet, so nothing was saved." };
-  const reason = err.reason || err.revert?.args?.[0] || err.info?.error?.message || err.shortMessage || err.message || "";
-  if (/already registered/i.test(reason)) return { kind: "warn", text: `A device with the ID “${id}” is already registered. Use a different device ID.` };
-  if (/wrong role/i.test(reason)) return { kind: "warn", text: "This account is not allowed to register devices. Sign in with a manufacturer account." };
-  if (/empty product/i.test(reason)) return { kind: "warn", text: "The device ID is empty. Enter an ID and try again." };
-  return { kind: "err", text: "We couldn’t save this device. Please try again. If it keeps happening, see Technical details at the bottom of the page.", reason };
+const ID_RULES = "Use only letters, digits, “.”, “_” or “-” (up to 64 characters), so the ID works in a QR code.";
+
+const isRole = (role) => Boolean(role) && role !== "None" && role !== "Unknown";
+
+// Reads one device through the partner's wallet, so the result is up to date right after their own transaction.
+async function loadDevice(reader, id) {
+  const p = await reader.getProduct(id);
+  const [holderRole, owner, inspected] = await Promise.all([
+    reader.getRole(p.currentCustodian).then((n) => ROLE_NAMES[Number(n)]).catch(() => null),
+    // getOwner and isInspected are missing on contracts deployed before those modules.
+    reader.getOwner(id).catch(() => ZeroAddress),
+    reader.isInspected(id).catch(() => false),
+  ]);
+  return { id, model: p.model, holder: p.currentCustodian, holderRole, status: Number(p.status), owner: owner === ZeroAddress ? null : owner, inspected };
 }
 
-export default function Partners({ wallet, wrongNetwork, connecting, connectError, onSignIn, onSwitchNetwork, onTech }) {
+function holderText(d, me) {
+  if (sameAddress(d.holder, me)) return "You";
+  if (d.owner && sameAddress(d.owner, d.holder)) return isRole(d.holderRole) ? `${withArticle(d.holderRole)} (owner)` : OWNER_LABEL;
+  if (isRole(d.holderRole)) return withArticle(d.holderRole).replace(/^a/, "A");
+  return HOLDER_FALLBACK;
+}
+
+// ---------- the shared device field ----------
+
+function DevicePanel({ input, setInput, device, onLookUp, me }) {
+  const fieldId = useId();
+  const id = input.trim();
+  const idProblem = id !== "" && !VALID_ID.test(id);
+  const loading = device.state === "loading";
+  const d = device.data;
+  return (
+    <section className="panel" aria-labelledby="device-title">
+      <h2 id="device-title">Device</h2>
+      <p className="muted">Enter a device ID to see where it is and what you can do with it.</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (VALID_ID.test(id)) onLookUp(id); }} noValidate>
+        <div className="field">
+          <label htmlFor={fieldId}>Device ID</label>
+          <div className="lookup-row">
+            <input id={fieldId} className="input id-input has-value" value={input} onChange={(e) => setInput(e.target.value)} placeholder="e.g. SN-1001" autoComplete="off" spellCheck="false" aria-invalid={idProblem} aria-describedby={`${fieldId}-help`} />
+            <button className="btn secondary" disabled={!VALID_ID.test(id) || loading}>
+              {loading && <Spinner />}
+              {loading ? "Looking up…" : "Look up"}
+            </button>
+          </div>
+          <p id={`${fieldId}-help`} className={`help ${idProblem ? "problem-text" : ""}`}>{idProblem ? ID_RULES : "The ID printed on the device label or QR code."}</p>
+        </div>
+      </form>
+
+      <div aria-live="polite">
+        {device.state === "missing" && <Notice kind="warn">There is no device with the ID “{device.id}”. Check the ID for typos.</Notice>}
+        {device.state === "error" && <Notice kind="err">We couldn’t read this device. Please try again. If it keeps happening, see Technical details at the bottom of the page.</Notice>}
+        {d && (
+          <dl className={`device-facts ${loading ? "refreshing" : ""}`} aria-busy={loading}>
+            <div><dt>Device ID</dt><dd className="mono">{d.id}</dd></div>
+            <div><dt>Model</dt><dd>{d.model || "Not given"}</dd></div>
+            <div><dt>Stage</dt><dd><span className={`badge ${STAGE_TONE[d.status] ?? ""}`}>{STAGES[d.status] ?? "Unknown"}</span></dd></div>
+            <div><dt>Held by</dt><dd>{holderText(d, me)} <span className="mono muted" title={d.holder}>{shortId(d.holder)}</span></dd></div>
+            {d.owner && <div><dt>Owner</dt><dd>{sameAddress(d.owner, me) ? "You" : OWNER_LABEL} <span className="mono muted" title={d.owner}>{shortId(d.owner)}</span></dd></div>}
+            <div className="facts-link"><dt className="sr-only">Report</dt><dd><a href={deviceHref(d.id)}>View the report</a></dd></div>
+          </dl>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ---------- register a new device (Manufacturer) ----------
+
+function RegisterPanel({ wallet, wrongNetwork, onTech, onRegistered }) {
   const idField = useId();
   const modelField = useId();
   const [deviceId, setDeviceId] = useState("");
   const [model, setModel] = useState("");
-  const [tx, setTx] = useState(null); // { step: 0 wallet | 1 saving | 2 done, id }
-  const [message, setMessage] = useState(null);
+  const t = useTx(wallet, onTech, onRegistered);
 
-  const isManufacturer = wallet?.role === "Manufacturer";
-  const busy = tx && tx.step < 2;
   const idOk = VALID_ID.test(deviceId.trim());
   const idProblem = deviceId.trim() !== "" && !idOk;
   const ready = idOk && model.trim();
 
   async function submit(e) {
     e.preventDefault();
-    setMessage(null);
+    if (!ready || t.busy) return;
     const id = deviceId.trim();
-    try {
-      setTx({ step: 0, id });
-      const sent = await new Contract(CONTRACT_ADDRESS, ABI, wallet.signer).registerProduct(id, model.trim());
-      onTech({ lastTx: sent.hash });
-      setTx({ step: 1, id });
-      await sent.wait();
-      setTx({ step: 2, id });
-      setDeviceId("");
-      setModel("");
-    } catch (err) {
-      setTx(null);
-      const m = explain(err, id);
-      if (m.reason) onTech({ lastError: m.reason });
-      setMessage(m);
-    }
+    const ok = await t.run({
+      ctx: { id, verb: "register devices" },
+      success: `“${id}” is registered, and you are its first holder.`,
+      send: (c) => c.registerProduct(id, model.trim()),
+    });
+    if (ok) { setDeviceId(""); setModel(""); }
   }
+
+  return (
+    <section className="panel" aria-labelledby="reg-title">
+      <h2 id="reg-title">Register a new device</h2>
+      <p className="muted">Registers a device so buyers can check it. You become its first holder.</p>
+      <form onSubmit={submit} noValidate>
+        <div className="field">
+          <label htmlFor={idField}>Device ID</label>
+          <input id={idField} className="input id-input has-value" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="e.g. SN-1001" disabled={t.busy} autoComplete="off" spellCheck="false" aria-invalid={idProblem} aria-describedby={`${idField}-help`} />
+          <p id={`${idField}-help`} className={`help ${idProblem ? "problem-text" : ""}`}>
+            {idProblem ? ID_RULES : "Must be unique. Letters, digits, “.”, “_” and “-” only, so it works in a QR code. It cannot be changed later."}
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor={modelField}>Model</label>
+          <input id={modelField} className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. Laptop 14-inch, 16 GB" disabled={t.busy} autoComplete="off" />
+          <p className="help">The name buyers will see at the top of the report.</p>
+        </div>
+        <button className="btn" disabled={!ready || t.busy || wrongNetwork}>
+          {t.busy && <Spinner />}
+          {t.busy ? "Saving…" : "Register device"}
+        </button>
+      </form>
+      <TxProgress tx={t.tx} message={t.message} />
+    </section>
+  );
+}
+
+// ---------- the page ----------
+
+export default function Partners({ wallet, wrongNetwork, connecting, connectError, onSignIn, onSwitchNetwork, onTech }) {
+  const [input, setInput] = useState("");
+  const [device, setDevice] = useState({ state: "idle", data: null }); // idle | loading | ready | missing | error
+
+  const me = wallet?.address;
+  const role = wallet?.role;
+  // Reads go through the wallet's own connection, so they see a partner's transaction as soon as it is mined.
+  const reader = useMemo(() => (wallet ? new Contract(CONTRACT_ADDRESS, ABI, wallet.signer.provider) : null), [wallet]);
+
+  // quiet: keep the current facts on screen while refreshing after an action.
+  const lookUp = useCallback(async (id, { quiet = false } = {}) => {
+    if (!reader) return;
+    setDevice((d) => ({ state: "loading", id, data: quiet && d.data?.id === id ? d.data : null }));
+    try {
+      setDevice({ state: "ready", id, data: await loadDevice(reader, id) });
+    } catch (err) {
+      const reason = revertReason(err);
+      if (/Product not found/.test(reason)) setDevice({ state: "missing", id, data: null });
+      else {
+        onTech({ lastError: `Could not read device ${id}: ${reason}` });
+        setDevice({ state: "error", id, data: null });
+      }
+    }
+  }, [reader, onTech]);
+
+  const refresh = useCallback((id) => lookUp(id, { quiet: true }), [lookUp]);
+  const onRegistered = useCallback((id) => { setInput(id); return lookUp(id); }, [lookUp]);
+
+  const d = device.data;
+  const actions = d && wallet ? actionsFor(d, me, role) : [];
+  const ready = wallet && !wrongNetwork;
+
+  let lede = "Partner companies sign in here to register devices and record each step of a device’s journey. Partner accounts only.";
+  if (wallet && wrongNetwork) lede = `You’re signed in. Switch your wallet to the ${NETWORK_NAME} to continue.`;
+  else if (wallet && isRole(role)) lede = `You’re signed in as ${withArticle(role)}. ${ROLE_SUMMARY[role] ?? ""}`;
+  else if (wallet && role === "None") lede = "You’re signed in, but this account has no partner role. If you own a device, you can pass it to a new owner here.";
+  else if (wallet) lede = "You’re signed in, but we couldn’t read this account’s partner role.";
 
   return (
     <div className="container page-partners">
       <div className="partners-head">
-        <h1>For manufacturers</h1>
-        <p className="lede">Register a device so buyers can check its report. Partner accounts only.</p>
+        <h1>For partners</h1>
+        <p className="lede">{lede}</p>
       </div>
 
       {connectError && <Notice kind="err" role="alert">{connectError}</Notice>}
@@ -66,7 +182,7 @@ export default function Partners({ wallet, wrongNetwork, connecting, connectErro
       {!wallet && (
         <section className="panel" aria-labelledby="signin-title">
           <h2 id="signin-title">Partner sign in</h2>
-          <p>Sign in with your partner account to register devices. You will be asked to approve in your wallet. This does not cost anything.</p>
+          <p>Sign in with your partner account to register devices, hand them over and record repairs, inspections and sales. You will be asked to approve in your wallet. Signing in does not cost anything.</p>
           <button className="btn" onClick={onSignIn} disabled={connecting}>
             {connecting && <Spinner />}
             {connecting ? "Signing in…" : "Sign in with your wallet"}
@@ -74,83 +190,44 @@ export default function Partners({ wallet, wrongNetwork, connecting, connectErro
         </section>
       )}
 
-      {wallet && (
-        <>
-          <p className="signed-row">
-            <span>Signed in as</span> <span className={`badge ${isManufacturer ? "ok" : ""}`}>{wallet.role === "None" ? "No role assigned" : wallet.role}</span>
+      {wallet && wrongNetwork && (
+        <Notice kind="warn" role="alert">
+          Your wallet is connected to a different network than DeviceTrail uses ({NETWORK_NAME}).
+          <div><button className="btn secondary sm" onClick={onSwitchNetwork}>Switch network</button></div>
+        </Notice>
+      )}
+
+      {ready && !isRole(role) && (
+        <section className="panel" aria-labelledby="role-title">
+          <h2 id="role-title">{role === "None" ? "No partner role yet" : "We couldn’t read your role"}</h2>
+          <p>
+            {role === "None"
+              ? "Partner companies (manufacturers, distributors, refurbishers, inspectors and retailers) need a role to change device records."
+              : "The records service may be unreachable. Sign in again in a moment."}{" "}
+            Need a role? Ask the DeviceTrail administrator to assign one to your account <span className="mono">{shortId(me)}</span>.
           </p>
+        </section>
+      )}
 
-          {wrongNetwork && (
-            <Notice kind="warn" role="alert">
-              Your wallet is connected to a different network than DeviceTrail uses.
-              <div><button className="btn secondary sm" onClick={onSwitchNetwork}>Switch network</button></div>
-            </Notice>
+      {ready && (
+        <>
+          <DevicePanel input={input} setInput={setInput} device={device} onLookUp={lookUp} me={me} />
+
+          {d && actions.length > 0 && (
+            <div className="action-list" aria-label={`What you can do with ${d.id}`} role="region">
+              {actions.map((a) => (
+                <PartnerAction key={`${d.id}-${a.key}`} action={a} device={d} me={me} reader={reader} wallet={wallet} onTech={onTech} onDone={refresh} />
+              ))}
+            </div>
           )}
-
-          {/* On the wrong network the role cannot be read, so say nothing about it until the network is fixed. */}
-          {!isManufacturer && !wrongNetwork && (
-            <section className="panel" aria-labelledby="role-title">
-              <h2 id="role-title">Only manufacturers can register devices</h2>
-              <p>
-                {wallet.role === "None" || wallet.role === "Unknown"
-                  ? "This account has not been given a partner role yet."
-                  : `This account is signed in as a ${wallet.role}, which can’t register new devices.`}{" "}
-                To register devices, switch to your manufacturer account in your wallet and sign in again.
-              </p>
-              <p className="muted">Need a manufacturer role? Ask the DeviceTrail administrator to assign one to your account.</p>
-            </section>
+          {d && actions.length === 0 && (
+            <p className="help no-actions">
+              {isRole(role) ? `There’s nothing ${withArticle(role)} can do with this device.` : "You don’t own this device, so there’s nothing you can do with it here."}
+            </p>
           )}
+          {!d && isRole(role) && <p className="help no-actions">Look up a device to see the actions for your role.</p>}
 
-          {isManufacturer && (
-            <section className="panel" aria-labelledby="reg-title">
-              <h2 id="reg-title">Register a device</h2>
-              <p className="muted">Registers this device so it can be checked by buyers. You become its first holder.</p>
-              <form onSubmit={submit} noValidate>
-                <div className="field">
-                  <label htmlFor={idField}>Device ID</label>
-                  <input id={idField} className="input id-input has-value" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="e.g. SN-1001" disabled={busy} autoComplete="off" spellCheck="false" aria-invalid={idProblem} aria-describedby={`${idField}-help`} />
-                  <p id={`${idField}-help`} className={`help ${idProblem ? "problem-text" : ""}`}>
-                    {idProblem
-                      ? "Use only letters, digits, “.”, “_” or “-” (up to 64 characters), so the ID works in a QR code."
-                      : "Must be unique. Letters, digits, “.”, “_” and “-” only, so it works in a QR code. It cannot be changed later."}
-                  </p>
-                </div>
-                <div className="field">
-                  <label htmlFor={modelField}>Model</label>
-                  <input id={modelField} className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. Laptop 14-inch, 16 GB" disabled={busy} autoComplete="off" />
-                  <p className="help">The name buyers will see at the top of the report.</p>
-                </div>
-                <button className="btn" disabled={!ready || busy || wrongNetwork}>
-                  {busy && <Spinner />}
-                  {busy ? "Saving…" : "Register device"}
-                </button>
-                {wrongNetwork && <p className="help">Switch network above to continue.</p>}
-              </form>
-
-              <div aria-live="polite">
-                {tx && (
-                  <ol className="steps" aria-label="Progress">
-                    {STEPS.map((label, i) => {
-                      const done = i < tx.step || tx.step === 2;
-                      return (
-                        <li key={label} className={done ? "done" : i === tx.step ? "active" : ""}>
-                          <span className="mark-dot">{done && <CheckIcon />}</span>
-                          {label}
-                          <span className="sr-only">{done ? " (done)" : i === tx.step ? " (in progress)" : ""}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-                {tx?.step === 2 && (
-                  <Notice kind="ok">
-                    <strong>Saved.</strong> “{tx.id}” is registered. <a href={deviceHref(tx.id)}>View the report</a>
-                  </Notice>
-                )}
-                {message && <Notice kind={message.kind}>{message.text}</Notice>}
-              </div>
-            </section>
-          )}
+          {role === "Manufacturer" && <RegisterPanel wallet={wallet} wrongNetwork={wrongNetwork} onTech={onTech} onRegistered={onRegistered} />}
         </>
       )}
     </div>

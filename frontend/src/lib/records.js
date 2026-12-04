@@ -1,12 +1,12 @@
 import { Contract, JsonRpcProvider, ZeroAddress, sha256 } from "ethers";
-import { ABI, CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, ROLE_NAMES, RPC_URL } from "../config.js";
+import { ABI, CHAIN_ID, CONTRACT_ADDRESS, DEPLOY_BLOCK, ROLE_NAMES, RPC_URL } from "../config.js";
 import { OWNER_LABEL, STAGES } from "../labels.js";
 import { UNLISTED, article, shortHash } from "../components/ui.jsx";
 
 // Read-only provider, so reports work without any sign-in. The fixed network avoids slow network probing.
 // cacheTimeout -1 turns off ethers' 250 ms read cache, which could otherwise return a history that is one step old
 // right after a change.
-export const provider = new JsonRpcProvider(RPC_URL, Number(HARDHAT_CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
+export const provider = new JsonRpcProvider(RPC_URL, Number(CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
 const records = () => new Contract(CONTRACT_ADDRESS, ABI, provider);
 
 // A role can change between reports, so each load keeps its own small cache instead of a global one.
@@ -21,6 +21,45 @@ function companyLookup() {
   };
 }
 const dateOf = (seconds) => new Date(Number(seconds) * 1000);
+
+// Public RPC endpoints (Sepolia) refuse a log search over too many blocks; the limit differs per provider.
+// Start at this many blocks per request and halve on refusal, down to the smallest size.
+const LOG_CHUNK = 50_000;
+const LOG_CHUNK_MIN = 500;
+
+// Every event of the given names that the contract emitted since DEPLOY_BLOCK, oldest first.
+// One log search covers all names (the product ID is not indexed, so callers filter by ID). If the endpoint refuses
+// the whole range at once, the range is searched in chunks. Throws only if even the smallest chunk is refused.
+export async function queryEvents(c, names) {
+  const iface = c.interface;
+  const topics = names.map((n) => iface.getEvent(n)?.topicHash).filter(Boolean);
+  const base = { address: CONTRACT_ADDRESS, topics: [topics] };
+  let logs;
+  try {
+    logs = await provider.getLogs({ ...base, fromBlock: DEPLOY_BLOCK, toBlock: "latest" });
+  } catch {
+    logs = [];
+    const latest = await provider.getBlockNumber();
+    let size = LOG_CHUNK;
+    for (let from = DEPLOY_BLOCK; from <= latest; ) {
+      const to = Math.min(from + size - 1, latest);
+      try {
+        logs.push(...(await provider.getLogs({ ...base, fromBlock: from, toBlock: to })));
+        from = to + 1;
+      } catch (err) {
+        if (size <= LOG_CHUNK_MIN) throw err;
+        size = Math.max(LOG_CHUNK_MIN, Math.floor(size / 2));
+      }
+    }
+  }
+  return logs
+    .map((log) => {
+      const parsed = iface.parseLog(log);
+      return parsed && { eventName: parsed.name, args: parsed.args, blockNumber: log.blockNumber, index: log.index };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+}
 
 // Reads one device. Throws if the device does not exist or the service cannot be reached.
 export async function readDevice(id) {
@@ -47,8 +86,8 @@ const ownerName = (role) => (role === UNLISTED ? OWNER_LABEL.toLowerCase() : rol
 
 // Sales and resales, oldest first, from the OwnershipTransferred events.
 async function ownershipEvents(c, id) {
-  const events = await c.queryFilter(c.filters.OwnershipTransferred()).catch(() => []);
-  return events.filter((e) => e.args.productId === id).sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+  const events = await queryEvents(c, ["OwnershipTransferred"]);
+  return events.filter((e) => e.args.productId === id);
 }
 
 // Every owner, oldest first: { owner, ownerType, from, fromType, firstSale, current, when }
@@ -108,12 +147,9 @@ export async function readHistory(id) {
   const c = records();
   const company = companyLookup();
 
-  // The product ID is not an indexed event field, so fetch each event type and filter here.
-  // OwnershipTransferred and InspectionReportStored do not exist on contracts deployed before their modules: skip them there.
-  const events = (await Promise.all(EVENTS.map((name) => c.queryFilter(c.filters[name]()).catch(() => []))))
-    .flat()
-    .filter((e) => e.args.productId === id)
-    .sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+  // The product ID is not an indexed event field, so fetch every event type at once and filter here.
+  // Contracts deployed before the ownership and IPFS modules simply never emit those events.
+  const events = (await queryEvents(c, EVENTS)).filter((e) => e.args.productId === id);
 
   // The first OwnershipTransferred is the sale; any later one is a resale.
   let sales = 0;

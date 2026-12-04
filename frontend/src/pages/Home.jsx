@@ -88,7 +88,7 @@ export default function Home() {
         <div className="container faq-grid">
           <div>
             <h2 id="faq-title">Common questions</h2>
-            <p className="faq-more">Are you a manufacturer? <a href="#/partners">Register devices from the partner page.</a></p>
+            <p className="faq-more">Are you a partner company? <a href="#/partners">Register and update devices from the partner page.</a></p>
           </div>
           <div className="faq">
             {FAQ.map(([q, a]) => (
