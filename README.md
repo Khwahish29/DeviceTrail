@@ -109,6 +109,7 @@ DeviceTrail is deployed on the Sepolia testnet, with its source code verified on
 
 | | |
 |---|---|
+| **Website** | [devicetrail.vercel.app](https://devicetrail.vercel.app) · demo device: [LAPTOP-SN-001](https://devicetrail.vercel.app/#/device/LAPTOP-SN-001) |
 | **Contract** | [`0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4`](https://sepolia.etherscan.io/address/0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4) |
 | **Verified source** | [View on Etherscan](https://sepolia.etherscan.io/address/0x38d356cb551528eFc585460b86227Ec8Ce5B9FF4#code) |
 | **Network** | Sepolia (chain ID 11155111) |
