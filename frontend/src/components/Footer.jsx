@@ -1,4 +1,4 @@
-import { CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, RPC_URL } from "../config.js";
+import { CHAIN_ID, CONTRACT_ADDRESS, DEPLOY_BLOCK, ENABLE_DEMO, EXPLORER_URL, NETWORK_NAME, RPC_URL } from "../config.js";
 import { ZeroAddress } from "ethers";
 import { Wordmark } from "./Brand.jsx";
 import { CopyButton } from "./ui.jsx";
@@ -19,12 +19,12 @@ export default function Footer({ tech, techOpen, onTechToggle, wallet }) {
           <a href="#/how">How it works</a>
           <a href="#/sample">Sample report</a>
           <a href="#/faq">Questions</a>
-          <a href="#/demo">Live demo</a>
+          {ENABLE_DEMO && <a href="#/demo">Live demo</a>}
         </nav>
-        <nav className="footer-col" aria-label="For manufacturers">
-          <h2>For manufacturers</h2>
+        <nav className="footer-col" aria-label="For partners">
+          <h2>For partners</h2>
           <a href="#/partners">Partner sign in</a>
-          <a href="#/partners">Register a device</a>
+          <a href="#/partners">Partner dashboard</a>
         </nav>
         <div className="footer-col">
           <h2>About</h2>
@@ -36,14 +36,22 @@ export default function Footer({ tech, techOpen, onTechToggle, wallet }) {
         <details id="technical" open={techOpen} onToggle={(e) => onTechToggle(e.currentTarget.open)}>
           <summary>Technical details</summary>
           <dl>
-            <div><dt>Network</dt><dd>Local test network (chain {HARDHAT_CHAIN_ID.toString()})</dd></div>
-            <div><dt>Records service</dt><dd className="mono">{RPC_URL}</dd></div>
+            <div><dt>Network</dt><dd>{NETWORK_NAME} (chain id {CHAIN_ID.toString()})</dd></div>
+            <div><dt>Records service (RPC)</dt><dd className="mono">{RPC_URL}</dd></div>
             <div>
               <dt>Contract address</dt>
-              <dd>{notSet ? "Not set. Add the deployed address to CONTRACT_ADDRESS in src/config.js." : <><span className="mono">{CONTRACT_ADDRESS}</span> <CopyButton text={CONTRACT_ADDRESS} label="contract address" /></>}</dd>
+              <dd>
+                {notSet ? "Not set. Set VITE_CONTRACT_ADDRESS (see frontend/.env.example) and rebuild." : (
+                  <>
+                    <span className="mono">{CONTRACT_ADDRESS}</span> <CopyButton text={CONTRACT_ADDRESS} label="contract address" />
+                    {EXPLORER_URL && <> <a className="ext-link" href={`${EXPLORER_URL}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer">View on Etherscan</a></>}
+                  </>
+                )}
+              </dd>
             </div>
+            {DEPLOY_BLOCK > 0 && <div><dt>History read from block</dt><dd className="mono">{DEPLOY_BLOCK}</dd></div>}
             {wallet && <div><dt>Signed-in account</dt><dd className="mono">{wallet.address}</dd></div>}
-            {tech.lastTx && <div><dt>Last transaction</dt><dd><span className="mono">{tech.lastTx}</span> <CopyButton text={tech.lastTx} label="transaction hash" /></dd></div>}
+            {tech.lastTx && <div><dt>Last transaction</dt><dd><span className="mono">{tech.lastTx}</span> <CopyButton text={tech.lastTx} label="transaction hash" />{EXPLORER_URL && <> <a className="ext-link" href={`${EXPLORER_URL}/tx/${tech.lastTx}`} target="_blank" rel="noreferrer">View on Etherscan</a></>}</dd></div>}
             {tech.lastError && <div><dt>Last error</dt><dd className="mono">{tech.lastError}</dd></div>}
           </dl>
         </details>

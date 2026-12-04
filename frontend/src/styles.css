@@ -400,3 +400,29 @@ a:hover { color: var(--accent-hover); }
 .ext-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-input); overflow-wrap: anywhere; }
 .ext-link:hover { text-decoration-color: currentColor; }
 .ipfs-working { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+
+/* Partner dashboard (pages/Partners.jsx, components/PartnerActions.jsx) */
+fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+textarea.input { min-height: 96px; padding: var(--sp-2) var(--sp-3); resize: vertical; }
+.file-input { display: block; max-width: 100%; font: 400 var(--fs-sm)/var(--lh-sm) var(--font-ui); color: var(--text); }
+.file-input:focus-visible { outline: 3px solid var(--accent-tint-2); outline-offset: 2px; border-radius: var(--r-md); }
+.optional { font-weight: 400; color: var(--text-2); }
+.ok-text { color: var(--ok); }
+.lookup-row { display: flex; gap: var(--sp-2); }
+.lookup-row .input { flex: 1; min-width: 0; }
+.panel .lookup-row .btn { margin-top: 0; flex: none; }
+.device-facts { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); display: grid; gap: var(--sp-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.device-facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
+.device-facts dt { color: var(--text-2); }
+.device-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.device-facts .facts-link { grid-template-columns: 1fr; margin-top: var(--sp-1); }
+.action-list { display: grid; }
+.action-panel > .muted { margin-top: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.blocked-reason { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--neutral-bg); border-radius: var(--r-md); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text); }
+.blocked-reason .icon { margin-top: 3px; flex: none; }
+.help.working { display: flex; align-items: center; gap: var(--sp-2); }
+.no-actions { margin-top: var(--sp-3); }
+@media (max-width: 520px) {
+  .lookup-row { flex-direction: column; }
+  .device-facts > div { grid-template-columns: 1fr; gap: 0; }
+}

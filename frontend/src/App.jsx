@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserProvider, Contract, ZeroAddress } from "ethers";
-import { ABI, CONTRACT_ADDRESS, HARDHAT_CHAIN_ID, ROLE_NAMES } from "./config.js";
+import { ABI, CHAIN_ID, CONTRACT_ADDRESS, ENABLE_DEMO, EXPLORER_URL, IS_SEPOLIA, NETWORK_NAME, ROLE_NAMES, RPC_URL } from "./config.js";
 import { deviceHref, idFromQuery, useRoute } from "./router.js";
 import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
@@ -8,15 +8,35 @@ import Home from "./pages/Home.jsx";
 import DeviceReport from "./pages/DeviceReport.jsx";
 import Partners from "./pages/Partners.jsx";
 import Demo from "./pages/Demo.jsx";
+import { Notice } from "./components/ui.jsx";
 
 // Hex chain id in the format MetaMask expects for switching networks.
-const HARDHAT_HEX = "0x" + HARDHAT_CHAIN_ID.toString(16);
+const CHAIN_HEX = "0x" + CHAIN_ID.toString(16);
+
+// What wallet_addEthereumChain needs when the wallet does not know the configured network yet.
+const CHAIN_PARAMS = {
+  chainId: CHAIN_HEX,
+  chainName: NETWORK_NAME,
+  rpcUrls: [RPC_URL],
+  nativeCurrency: IS_SEPOLIA ? { name: "Sepolia Ether", symbol: "SepoliaETH", decimals: 18 } : { name: "Ether", symbol: "ETH", decimals: 18 },
+  ...(EXPLORER_URL ? { blockExplorerUrls: [EXPLORER_URL] } : {}),
+};
 
 // QR links (/?productId=SN-1001) and old links (/?id=SN-1001) land on the device report.
 (function redirectLink() {
   const id = idFromQuery(window.location.search);
   if (id && !window.location.hash) window.location.replace(`${window.location.pathname}${deviceHref(id)}`);
 })();
+
+// The live demo signs with the local node's test accounts, so it is switched off on a public network.
+function DemoOff() {
+  return (
+    <div className="container page-demo">
+      <h1>Workflow demo</h1>
+      <Notice kind="info">The live demo runs only on the local test network. To see a real device, <a href="#/check">check a device by its ID</a>.</Notice>
+    </div>
+  );
+}
 
 export default function App() {
   const route = useRoute();
@@ -82,21 +102,31 @@ export default function App() {
 
   async function switchNetwork() {
     try {
-      await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: HARDHAT_HEX }] });
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+      } catch (e) {
+        // The wallet does not know this network yet (error 4902), so add it, which also switches to it.
+        if (e.code === 4902 || e.data?.originalError?.code === 4902 || e.code === -32603 || /unrecognized chain/i.test(e.message || "")) {
+          await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CHAIN_PARAMS] });
+        } else {
+          throw e;
+        }
+      }
+      setConnectError(null);
     } catch (e) {
-      setConnectError("We couldn’t switch networks automatically. Switch to the DeviceTrail test network in your wallet, then sign in again.");
+      setConnectError(`We couldn’t switch networks automatically. Switch to the ${NETWORK_NAME} in your wallet, then sign in again.`);
       addTech({ lastError: e.shortMessage || e.message });
     }
   }
 
-  const wrongNetwork = Boolean(wallet) && wallet.chainId !== HARDHAT_CHAIN_ID;
+  const wrongNetwork = Boolean(wallet) && wallet.chainId !== CHAIN_ID;
   const routeKey = JSON.stringify(route);
 
   // Page title and scroll position follow the route, like a normal multi-page site.
   useEffect(() => {
     document.title =
       route.name === "device" ? `Device report ${route.id} | DeviceTrail`
-      : route.name === "partners" ? "For manufacturers | DeviceTrail"
+      : route.name === "partners" ? "For partners | DeviceTrail"
       : route.name === "demo" ? "Live demo | DeviceTrail"
       : "DeviceTrail | Check a refurbished device before you buy";
     if (route.name === "home" && route.target) {
@@ -129,7 +159,7 @@ export default function App() {
       <main id="main">
         {route.name === "home" && <Home />}
         {route.name === "device" && <DeviceReport key={route.id} id={route.id} onTech={addTech} />}
-        {route.name === "demo" && <Demo />}
+        {route.name === "demo" && (ENABLE_DEMO ? <Demo /> : <DemoOff />)}
         {route.name === "partners" && (
           <Partners wallet={wallet} wrongNetwork={wrongNetwork} connecting={connecting} connectError={connectError}
             onSignIn={connect} onSwitchNetwork={switchNetwork} onTech={addTech} />

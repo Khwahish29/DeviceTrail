@@ -156,7 +156,7 @@ export default function Demo() {
       <div className="container page-demo">
         <h1>Workflow demo</h1>
         <Notice kind="warn" role="alert"><strong>Demo setup needed.</strong> {msg}</Notice>
-        <p className="muted">Also check that the contract address in <span className="mono">src/config.js</span> matches the one the deploy printed ({shortId(CONTRACT_ADDRESS)}).</p>
+        <p className="muted">Also check that the contract address the site uses ({shortId(CONTRACT_ADDRESS)}, set with <span className="mono">VITE_CONTRACT_ADDRESS</span>) matches the one the deploy printed.</p>
         <button className="btn secondary" onClick={() => { setSetup({ state: "checking" }); loadDemoAccounts().then((r) => setSetup(r.ok ? { state: "ready", addresses: r.addresses } : { state: "problem", ...r })); }}>Check again</button>
       </div>
     );
