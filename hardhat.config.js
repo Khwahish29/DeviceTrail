@@ -19,8 +19,16 @@ if (vars.has("SEPOLIA_RPC_URL") && vars.has("SEPOLIA_PRIVATE_KEY")) {
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
-  solidity: "0.8.28",
+  // The optimizer keeps the combined contract under the 24 KB deployment limit (Sepolia enforces it too).
+  solidity: { version: "0.8.28", settings: { optimizer: { enabled: true, runs: 200 } } },
   networks,
+  // Gas report: `npm run test:gas` runs the tests and writes a table of gas per function to gas-report.txt.
+  gasReporter: {
+    enabled: !!process.env.REPORT_GAS,
+    outputFile: process.env.REPORT_GAS ? "gas-report.txt" : undefined,
+    noColors: true,
+    excludeContracts: ["AccessControlMock", "CustodyTransferMock", "InspectionReportsMock", "LifecycleStatusMock", "OwnershipMock", "ProductRegistrationMock", "RepairInspectionMock"],
+  },
   etherscan: {
     apiKey: vars.get("ETHERSCAN_API_KEY", ""),
   },

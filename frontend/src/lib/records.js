@@ -36,9 +36,13 @@ export async function readDevice(id) {
   // Set once the device is sold to a buyer. getOwner is missing on contracts deployed before the ownership
   // module, so a failed call just means "no owner".
   const owner = await c.getOwner(id).catch(() => ZeroAddress);
+  // Recall or flag, if any. getFlag is missing on contracts deployed before the recall module, so a failed call
+  // just means "no flag".
+  const f = await c.getFlag(id).catch(() => null);
+  const flag = f && Number(f.kind) !== 0 ? { kind: Number(f.kind), reason: f.reason, when: dateOf(f.timestamp) } : null;
   return {
     id, model: p.model, holder: p.currentCustodian, holderRole, status: Number(p.status), checkedAt: new Date(),
-    owner: owner === ZeroAddress ? null : owner,
+    owner: owner === ZeroAddress ? null : owner, flag,
   };
 }
 
@@ -101,7 +105,7 @@ export const fingerprintOf = (bytes) => sha256(bytes);
 // True only if this exact file fingerprint was certified for this device.
 export const reportMatches = (id, fingerprint) => records().verifyInspectionReport(id, fingerprint);
 
-const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified", "InspectionReportStored", "OwnershipTransferred"];
+const EVENTS = ["ProductRegistered", "CustodyTransferred", "StatusUpdated", "RepairRecorded", "InspectionCertified", "InspectionReportStored", "OwnershipTransferred", "DeviceRecalled", "DeviceFlagged", "FlagCleared"];
 
 // The device's full story, built from the contract's events and written in plain words: { key, title, detail, when }
 export async function readHistory(id) {
@@ -144,6 +148,12 @@ export async function readHistory(id) {
         return saleNumber.get(e) === 0
           ? { title: "Sold to its first owner", detail: `Sold by ${article(await company(a.from))} to ${article(ownerName(await company(a.to)))}` }
           : { title: "Passed to a new owner", detail: `From the previous owner to ${article(ownerName(await company(a.to)))}` };
+      case "DeviceRecalled":
+        return { title: "Recalled by the manufacturer", detail: a.reason };
+      case "DeviceFlagged":
+        return { title: Number(a.kind) === 2 ? "Reported stolen" : "Reported defective", detail: a.reason };
+      case "FlagCleared":
+        return { title: "Warning removed", detail: "The administrator cleared the earlier warning" };
       default:
         return { title: e.eventName, detail: "" };
     }

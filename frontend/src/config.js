@@ -19,6 +19,8 @@ export const IPFS_API_URL = trimSlash(import.meta.env.VITE_IPFS_API_URL || "http
 
 // Indexes match the Role and Status enums in IDeviceTrail.
 export const ROLE_NAMES = ["None", "Manufacturer", "Distributor", "Refurbisher", "Inspector", "Retailer"];
+// Index matches the Flag enum in contracts/RecallFlagging.sol.
+export const FLAG_NAMES = ["None", "Recalled", "Stolen", "Defective"];
 export const STATUS_NAMES = ["Registered", "InTransit", "Refurbishing", "Inspected", "AvailableForSale", "Sold"];
 
 // Human-readable ABI, copied from IDeviceTrail (contracts/DeviceTrail.sol), the role module,
@@ -43,6 +45,15 @@ export const ABI = [
   "function transferOwnership(string productId, address newOwner)",
   "function getOwner(string productId) view returns (address)",
   "event OwnershipTransferred(string productId, address from, address to)",
+  // contracts/RecallFlagging.sol
+  "function recallDevice(string productId, string reason)",
+  "function flagDevice(string productId, uint8 kind, string reason)",
+  "function clearFlag(string productId)",
+  "function getFlag(string productId) view returns (tuple(uint8 kind, string reason, address by, uint256 timestamp))",
+  "function isFlagged(string productId) view returns (bool)",
+  "event DeviceRecalled(string productId, address by, string reason)",
+  "event DeviceFlagged(string productId, address by, uint8 kind, string reason)",
+  "event FlagCleared(string productId, address by, uint8 previousKind)",
   "event ProductRegistered(string productId, address manufacturer)",
   "event CustodyTransferred(string productId, address from, address to)",
   "event RepairRecorded(string productId, string repairDescription)",

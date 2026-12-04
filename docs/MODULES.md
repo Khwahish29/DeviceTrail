@@ -26,6 +26,7 @@ Each group of functions lives in its own file, so people can work on them at the
 | `CustodyTransfer.sol` | `transferCustody` |
 | `LifecycleStatus.sol` | `updateStatus` |
 | `RepairInspection.sol` | `addRepairRecord`, `certifyInspection` |
+| `RecallFlagging.sol` | `recallDevice`, `flagDevice`, `clearFlag`, `getFlag`, `isFlagged` (see [RECALL_FLAGGING.md](RECALL_FLAGGING.md)) |
 
 ## Checklist before opening a pull request
 
