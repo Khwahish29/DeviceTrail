@@ -209,7 +209,7 @@ flowchart BT
 | [`CustodyTransfer`](contracts/CustodyTransfer.sol) | `transferCustody` | [CUSTODY_AND_QR.md](docs/CUSTODY_AND_QR.md) |
 | [`RepairInspection`](contracts/RepairInspection.sol) | `addRepairRecord`, `certifyInspection`, `verifyInspectionReport` | [REPAIR_INSPECTION.md](docs/REPAIR_INSPECTION.md) |
 | [`InspectionReports`](contracts/InspectionReports.sol) | `certifyInspectionWithReport`, `getReportCid` | [IPFS_REPORTS.md](docs/IPFS_REPORTS.md) |
-| [`LifecycleStatus`](contracts/LifecycleStatus.sol) | `updateStatus` | — |
+| [`LifecycleStatus`](contracts/LifecycleStatus.sol) | `updateStatus` | [LIFECYCLE_STATUS.md](docs/LIFECYCLE_STATUS.md) |
 | [`Ownership`](contracts/Ownership.sol) | `sellDevice`, `transferOwnership`, `getOwner` | [OWNERSHIP.md](docs/OWNERSHIP.md) |
 | [`RecallFlagging`](contracts/RecallFlagging.sol) | `recallDevice`, `flagDevice`, `clearFlag`, `getFlag` | [RECALL_FLAGGING.md](docs/RECALL_FLAGGING.md) |
 | [`DeviceTrail`](contracts/DeviceTrailImpl.sol) | Combines all of the above | [DEPLOYMENT.md](docs/DEPLOYMENT.md) (local) · [SEPOLIA_DEPLOYMENT.md](docs/SEPOLIA_DEPLOYMENT.md) (testnet) |
